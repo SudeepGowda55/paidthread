@@ -1,8 +1,8 @@
 /** One OpenAI-compatible chat client for Groq, Mistral or OpenAI, chosen by LLM_PROVIDER. */
 const PROVIDERS = {
-  groq: { url: "https://api.groq.com/openai/v1", key: "GROQ_API_KEY", model: "openai/gpt-oss-20b", fallback: "openai/gpt-oss-120b" },
-  mistral: { url: "https://api.mistral.ai/v1", key: "MISTRAL_API_KEY", model: "mistral-small-latest", fallback: undefined },
-  openai: { url: "https://api.openai.com/v1", key: "OPENAI_API_KEY", model: "gpt-5.4-mini", fallback: undefined },
+  groq: { url: "https://api.groq.com/openai/v1", key: "GROQ_API_KEY", model: "openai/gpt-oss-20b", fallbacks: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"] },
+  mistral: { url: "https://api.mistral.ai/v1", key: "MISTRAL_API_KEY", model: "mistral-small-latest", fallbacks: [] },
+  openai: { url: "https://api.openai.com/v1", key: "OPENAI_API_KEY", model: "gpt-5.4-mini", fallbacks: [] },
 } as const;
 
 export type Provider = keyof typeof PROVIDERS;
@@ -19,7 +19,7 @@ export async function chatJson(system: string, user: string): Promise<{ data: un
   if (!info) throw new Error("No LLM key configured");
   const p = PROVIDERS[info.provider];
   // Free tiers cap tokens per minute per model; a second model has its own quota.
-  const models = [info.model, ...(p.fallback && !process.env.LLM_MODEL ? [p.fallback] : [])];
+  const models: string[] = [info.model, ...(process.env.LLM_MODEL ? [] : p.fallbacks)];
   let lastError = "";
   for (const model of models) {
     const res = await fetch(`${p.url}/chat/completions`, {

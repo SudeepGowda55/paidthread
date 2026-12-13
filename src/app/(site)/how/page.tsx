@@ -46,7 +46,7 @@ POST /api/mock-ziina/refund           GET /api/mock-ziina/refund/:id
 POST /api/mock-ziina/webhook          DELETE /api/mock-ziina/webhook`;
 
 export default function HowPage() {
-  const model = Object.entries(parserEval).find(([k]) => k.startsWith("model"));
+  const models = Object.entries(parserEval).filter(([k]) => k.startsWith("model"));
   return (
     <main className="mx-auto max-w-[1200px] px-5 pb-20 pt-28 md:px-8">
       <p className="label mb-3">How it works</p>
@@ -79,7 +79,7 @@ export default function HowPage() {
           <div className="panel p-5">
             <h3 className="font-semibold">Parser, measured</h3>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-2)]">
-              On 30 chat orders with planted answers (exact items, quantities and delivery): {model?.[0].replace("model ", "")} got {model?.[1].right} / 30; the rule-based fallback got {parserEval.rules.right} / 30. I wrote the cases, so read these as a smoke test, not a benchmark.
+              On 30 chat orders with planted answers (exact items, quantities and delivery): {models.map(([k, v]) => `${k.replace("model (groq:", "").replace(")", "")} ${v.right} / 30`).join(", ")}; the rule-based fallback got {parserEval.rules.right} / 30. The second model takes over when the first hits Groq&apos;s free-tier limits. I wrote the cases, so read these as a smoke test, not a benchmark.
             </p>
           </div>
         </div>

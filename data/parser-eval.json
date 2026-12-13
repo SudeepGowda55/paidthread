@@ -20,5 +20,10 @@
     "right": 30,
     "of": 30,
     "misses": []
+  },
+  "model (groq:qwen/qwen3.8-27b)": {
+    "right": 30,
+    "of": 30,
+    "misses": []
   }
 }

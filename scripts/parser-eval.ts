@@ -4,7 +4,7 @@
  *
  *   npx tsx scripts/parser-eval.ts      (needs GROQ_API_KEY for the model column)
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parseOrder, ruleParse } from "../src/server/parser/order-parser";
 import { SEED_CATALOGUE } from "../src/server/workspace";
 
@@ -69,6 +69,7 @@ for (const [name, run] of [
   for (const [messages, want] of CASES) {
     const parsed = await run(messages);
     if (name === "model" && parsed.parser === "rules") throw new Error("model call failed and fell back to rules");
+    if (name === "model" && process.env.LLM_MODEL && !parsed.parser.endsWith(process.env.LLM_MODEL)) throw new Error(`answered by ${parsed.parser}`);
     if (score(parsed, want)) r.right++;
     else r.misses.push(messages.join(" / "));
   }
@@ -76,6 +77,10 @@ for (const [name, run] of [
 }
 console.log(JSON.stringify(out, null, 2));
 if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(out, null, 2) + "\n");
+if (process.env.MERGE) {
+  const prev = JSON.parse(readFileSync(process.env.MERGE, "utf8"));
+  writeFileSync(process.env.MERGE, JSON.stringify({ ...prev, ...Object.fromEntries(Object.entries(out).filter(([k]) => k.startsWith("model"))) }, null, 2) + "\n");
+}
 }
 
 main();
