@@ -8,21 +8,21 @@ gsap.registerPlugin(ScrollTrigger);
 
 const NODES = [
   { id: "chat", x: 20, y: 40, w: 170, title: "Customer chat", sub: "free text, any language" },
-  { id: "parser", x: 230, y: 40, w: 190, title: "Order parser", sub: "model → zod → menu ids" },
+  { id: "parser", x: 230, y: 40, w: 190, title: "Order parser", sub: "ids + qty, never prices" },
   { id: "orders", x: 460, y: 40, w: 190, title: "Orders service", sub: "Postgres, row lock" },
-  { id: "ziina", x: 690, y: 40, w: 190, title: "Ziina API", sub: "POST /payment_intent" },
+  { id: "ziina", x: 690, y: 40, w: 190, title: "Ziina API", sub: "POST /payment_intent (fils)" },
   { id: "page", x: 690, y: 190, w: 190, title: "Hosted page", sub: "customer pays" },
-  { id: "hook", x: 460, y: 190, w: 190, title: "Webhook receiver", sub: "IP list + HMAC, raw body" },
+  { id: "hook", x: 460, y: 190, w: 190, title: "Webhook receiver", sub: "IP list + HMAC on raw body" },
   { id: "recon", x: 460, y: 330, w: 190, title: "Reconciler", sub: "GET /payment_intent/{id}" },
   { id: "outbox", x: 230, y: 190, w: 190, title: "Outbox table", sub: "same transaction" },
   { id: "console", x: 20, y: 190, w: 170, title: "Console", sub: "SSE, Last-Event-ID" },
 ];
 const EDGES: [string, string, string, string?][] = [
-  ["M190 72 H230", "text", "var(--color-ink-2)"],
-  ["M420 72 H460", "items, qty", "var(--color-ink-2)"],
-  ["M650 72 H690", "amount in fils", "var(--color-thread)"],
+  ["M190 72 H230", "", "var(--color-ink-2)"],
+  ["M420 72 H460", "", "var(--color-ink-2)"],
+  ["M650 72 H690", "", "var(--color-thread)"],
   ["M785 104 V190", "redirect_url", "var(--color-thread)"],
-  ["M690 222 H650", "signed event", "var(--color-jade)"],
+  ["M690 222 H650", "", "var(--color-jade)"],
   ["M555 190 V104", "forward-only", "var(--color-jade)"],
   ["M460 222 H420", "", "var(--color-ink-2)"],
   ["M230 222 H190", "", "var(--color-ink-2)"],
