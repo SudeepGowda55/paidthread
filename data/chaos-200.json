@@ -1,0 +1,28 @@
+{
+  "orders": 200,
+  "seconds": 33,
+  "injected": {
+    "lost_all_webhooks": 42,
+    "duplicated": 42,
+    "late_old_status": 17,
+    "declined": 13
+  },
+  "matches_ground_truth": 200,
+  "marked_paid_wrongly": 0,
+  "paid_but_missed": 0,
+  "link_clicks": 600,
+  "link_clicks_refused_409": 400,
+  "paid_by_reconciler": {
+    "lost": 38,
+    "notLost": 0
+  },
+  "lost_webhook_settle_seconds": {
+    "p50": 23.68,
+    "max": 26.258
+  },
+  "injected_webhook_outcomes": {
+    "duplicate": 42,
+    "stale": 17
+  },
+  "reconcile_after_seconds": 20
+}
