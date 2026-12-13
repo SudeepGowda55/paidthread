@@ -39,12 +39,15 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
     if (state.phase !== "hold" || pathname !== target.current) return;
     window.scrollTo(0, 0);
     const t = window.setTimeout(() => setState((s) => ({ ...s, phase: "leave" })), 260);
-    const t2 = window.setTimeout(() => setState((s) => ({ ...s, phase: "idle" })), 900);
-    return () => {
-      window.clearTimeout(t);
-      window.clearTimeout(t2);
-    };
+    return () => window.clearTimeout(t);
   }, [pathname, state.phase]);
+
+  // Each phase schedules only its own next step, so a phase change can't cancel a later one.
+  useEffect(() => {
+    if (state.phase !== "leave") return;
+    const t = window.setTimeout(() => setState((s) => ({ ...s, phase: "idle" })), 650);
+    return () => window.clearTimeout(t);
+  }, [state.phase]);
 
   const r = typeof window === "undefined" ? 2000 : Math.hypot(Math.max(state.x, window.innerWidth - state.x), Math.max(state.y, window.innerHeight - state.y)) * 1.15;
 
@@ -52,7 +55,7 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
     <Ctx.Provider value={go}>
       {children}
       {state.phase !== "idle" && (
-        <div aria-hidden className="pointer-events-auto fixed inset-0 z-[90]">
+        <div aria-hidden className={`fixed inset-0 z-[90] ${state.phase === "leave" ? "pointer-events-none" : "pointer-events-auto"}`}>
           <div
             className="absolute bg-[var(--color-ink)]"
             style={{
