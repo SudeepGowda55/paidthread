@@ -45,8 +45,8 @@ ${menu}`;
 export async function parseOrder(messages: string[], catalogue: Product[], useModel: boolean): Promise<ParsedOrder> {
   if (useModel && llmInfo()) {
     try {
-      const out = ModelOutput.parse(await chatJson(systemPrompt(catalogue), messages.map((m, i) => `Message ${i + 1}: ${m}`).join("\n")));
-      return finish(out, catalogue, `${llmInfo()!.provider}:${llmInfo()!.model}`);
+      const { data, model } = await chatJson(systemPrompt(catalogue), messages.map((m, i) => `Message ${i + 1}: ${m}`).join("\n"));
+      return finish(ModelOutput.parse(data), catalogue, `${llmInfo()!.provider}:${model}`);
     } catch (err) {
       // Fall through to the rule-based parser so the chat keeps working.
       console.warn(`order parser: model failed, using rules (${(err as Error).message.slice(0, 160)})`);
