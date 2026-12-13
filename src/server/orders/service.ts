@@ -47,8 +47,8 @@ export async function getOrder(c: Db, workspaceId: string, id: string): Promise<
   return r.rows[0] ?? null;
 }
 
-export async function listOrders(c: Db, workspaceId: string): Promise<Order[]> {
-  const r = await c.query(`select ${ORDER_COLUMNS} from orders o where o.workspace_id = $1 order by o.created_at desc limit 100`, [workspaceId]);
+export async function listOrders(c: Db, workspaceId: string, limit = 100): Promise<Order[]> {
+  const r = await c.query(`select ${ORDER_COLUMNS} from orders o where o.workspace_id = $1 order by o.created_at desc limit $2`, [workspaceId, limit]);
   return r.rows;
 }
 
