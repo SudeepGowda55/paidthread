@@ -59,7 +59,7 @@ export function SendReveal({
       )}
       <span aria-hidden style={{ visibility: stage >= 2 ? "visible" : "hidden" }}>
         {words.map((w, i) => (
-          <span key={i}>
+          <span key={i} className={i === words.length - 1 ? "whitespace-nowrap" : ""}>
             <span
               className={italic.includes(w.replace(/[.,]/g, "")) ? "italic" : ""}
               style={{
@@ -72,14 +72,14 @@ export function SendReveal({
             >
               {w}
             </span>
-            {i < words.length - 1 ? " " : ""}
+            {i < words.length - 1 && " "}
+            {ticks && i === words.length - 1 && (
+              <span className="ml-2 inline-block align-baseline" style={{ opacity: stage >= 3 ? 1 : 0, transition: "opacity .25s" }}>
+                <Ticks delivered={stage >= 3} read={stage >= 4} className="inline h-[0.32em] w-auto" />
+              </span>
+            )}
           </span>
         ))}
-        {ticks && (
-          <span className="ml-2 inline-block align-baseline" style={{ opacity: stage >= 3 ? 1 : 0, transition: "opacity .25s" }}>
-            <Ticks delivered={stage >= 3} read={stage >= 4} className="inline h-[0.32em] w-auto" />
-          </span>
-        )}
       </span>
     </Tag>
   );

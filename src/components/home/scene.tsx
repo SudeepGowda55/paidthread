@@ -373,7 +373,7 @@ function CameraRig() {
     const pos = a.pos.clone().lerp(b.pos, k);
     const tgt = a.look.clone().lerp(b.look, k);
     const portrait = size.width / size.height < 0.8;
-    if (portrait) pos.z += p < 0.05 ? 9 : 3;
+    if (portrait) pos.z += p < 0.05 ? 5 : 2.5;
     pos.x += state.pointer.x * 0.25;
     pos.y += state.pointer.y * 0.15;
     const e = Math.min(1, dt * 2.6);

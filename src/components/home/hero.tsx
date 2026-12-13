@@ -91,7 +91,7 @@ export function Hero() {
             </div>
           );
         })}
-        <div className="mt-4 flex flex-col gap-5 md:mt-6 md:flex-row md:items-end md:justify-between" style={{ opacity: stage >= LINES.length * 2 - 1 ? 1 : 0, transition: "opacity .8s" }}>
+        <div data-og-hide className="mt-4 flex flex-col gap-5 md:mt-6 md:flex-row md:items-end md:justify-between" style={{ opacity: stage >= LINES.length * 2 - 1 ? 1 : 0, transition: "opacity .8s" }}>
           <p className="max-w-[440px] rounded-[16px] bg-white/75 p-4 text-[0.98rem] leading-relaxed text-[var(--color-ink-2)]">
             Paid Thread reads a customer&apos;s chat order, prices it from the menu, sends a Ziina payment link, and marks it paid only on a signed webhook, with a reconciler for the webhooks that never arrive.
           </p>
@@ -114,7 +114,7 @@ function Hud() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <div className="pointer-events-none absolute bottom-6 left-5 right-5 flex items-end justify-between md:left-8 md:right-8">
+    <div data-og-hide className="pointer-events-none absolute bottom-6 left-5 right-5 flex items-end justify-between md:left-8 md:right-8">
       <div className="rounded-[14px] bg-white/80 px-4 py-3">
         <p className="label mb-1.5">simulation · not live data</p>
         <div className="mono flex gap-4 text-[0.8rem]">
