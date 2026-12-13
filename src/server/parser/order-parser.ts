@@ -47,8 +47,9 @@ export async function parseOrder(messages: string[], catalogue: Product[], useMo
     try {
       const out = ModelOutput.parse(await chatJson(systemPrompt(catalogue), messages.map((m, i) => `Message ${i + 1}: ${m}`).join("\n")));
       return finish(out, catalogue, `${llmInfo()!.provider}:${llmInfo()!.model}`);
-    } catch {
+    } catch (err) {
       // Fall through to the rule-based parser so the chat keeps working.
+      console.warn(`order parser: model failed, using rules (${(err as Error).message.slice(0, 160)})`);
     }
   }
   return ruleParse(messages, catalogue);

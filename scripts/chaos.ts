@@ -4,7 +4,7 @@
  * network misbehaves: some payments lose every webhook, some get each webhook twice, some get an old status late.
  * Afterwards every order is compared with the mock's own record of the payment (the ground truth).
  *
- *   ZIINA_WEBHOOK_SECRET=... node --experimental-strip-types scripts/chaos.ts 200
+ *   ZIINA_WEBHOOK_SECRET=... npx tsx scripts/chaos.ts 200
  */
 import { createHmac, randomInt } from "node:crypto";
 import { writeFileSync } from "node:fs";
