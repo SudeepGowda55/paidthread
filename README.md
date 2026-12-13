@@ -2,7 +2,9 @@
 
 **From chat order to proven payment.** Paid Thread reads a customer's chat order, prices it from the shop's menu, sends a Ziina payment link, and marks the order paid only on a signed webhook. When a webhook never arrives, a reconciler asks Ziina's API directly.
 
-Live: https://paidthread.vercel.app · Console: https://paidthread.vercel.app/console
+Live: https://paidthread.vercel.app · Console: https://paidthread.vercel.app/console · Walkthrough on YouTube: https://youtu.be/hW3LS_M6v7U
+
+https://github.com/user-attachments/assets/fe2c85b0-73df-4a69-91f6-941a549a0aac
 
 Most of Ziina's small businesses sell inside Instagram and WhatsApp chats. ZiiBoard already turns an amount the merchant types into a payment link, but the merchant still reads the chat, adds up the order by hand, and later checks by hand who paid. And a webhook that is lost in transit (Ziina retries a delivery three times, then stops) leaves a paying customer marked unpaid. Paid Thread does the reading, the pricing and the proving.
 
