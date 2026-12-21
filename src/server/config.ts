@@ -13,7 +13,8 @@ export interface Config {
 
 /** Everything that changes between the mock and the real Ziina API comes from the environment. */
 export function config(): Config {
-  const publicUrl = (process.env.PUBLIC_URL ?? "http://localhost:4620").replace(/\/$/, "");
+  // Production always answers on the custom domain; elsewhere PUBLIC_URL (or localhost) is used.
+  const publicUrl = (process.env.VERCEL_ENV === "production" ? "https://paidthread.sudeepgowda.tech" : process.env.PUBLIC_URL ?? "http://localhost:4620").replace(/\/$/, "");
   const ziinaBaseUrl = (process.env.ZIINA_BASE_URL ?? `${publicUrl}/api/mock-ziina`).replace(/\/$/, "");
   return {
     publicUrl,
