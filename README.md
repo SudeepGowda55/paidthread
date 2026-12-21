@@ -2,7 +2,7 @@
 
 **From chat order to proven payment.** Paid Thread reads a customer's chat order, prices it from the shop's menu, sends a Ziina payment link, and marks the order paid only on a signed webhook. When a webhook never arrives, a reconciler asks Ziina's API directly.
 
-Live: https://paidthread.vercel.app · Console: https://paidthread.vercel.app/console · Walkthrough on YouTube: https://youtu.be/hW3LS_M6v7U
+Live: https://paidthread.sudeepgowda.tech · Console: https://paidthread.sudeepgowda.tech/console · Walkthrough on YouTube: https://youtu.be/hW3LS_M6v7U
 
 https://github.com/user-attachments/assets/fe2c85b0-73df-4a69-91f6-941a549a0aac
 
@@ -99,7 +99,7 @@ POST /api/mock-ziina/webhook           DELETE /api/mock-ziina/webhook
 ```
 
 ```bash
-curl -c jar -b jar -X POST https://paidthread.vercel.app/api/chat -H 'content-type: application/json' \
+curl -c jar -b jar -X POST https://paidthread.sudeepgowda.tech/api/chat -H 'content-type: application/json' \
   -d '{"text":"2 boxes of date cookies and a karak for Ahmed, deliver to Marina","contact":"Ahmed"}'
 ```
 

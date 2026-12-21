@@ -1,6 +1,6 @@
 export const SITE = {
   name: "Paid Thread",
-  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://paidthread.vercel.app").replace(/\/$/, ""),
+  url: "https://paidthread.sudeepgowda.tech",
   repo: "https://github.com/SudeepGowda55/paidthread",
   tagline: "From chat order to proven payment",
   description:
