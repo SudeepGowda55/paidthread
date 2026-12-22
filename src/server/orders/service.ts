@@ -4,7 +4,7 @@ import { emit } from "../events";
 import { config } from "../config";
 import { ziina, ZiinaError } from "../ziina/client";
 import type { PaymentIntentDto, PaymentIntentStatus, RefundDto } from "../ziina/types";
-import { formatAed, MIN_AMOUNT_FILS, priceOrder, type LineItem } from "../lib/money";
+import { formatAed, MIN_AMOUNT_FILS, priceOrder, type LineItem, type Priced } from "../lib/money";
 import { catalogue, MERCHANT_NAME } from "../workspace";
 import { orderStatusFor, paymentTransition, refundTransition, type OrderStatus, type Transition } from "./state";
 
@@ -76,10 +76,21 @@ export interface DraftInput {
   delivery: boolean;
 }
 
+async function priceDraft(c: Db, workspaceId: string, input: DraftInput): Promise<Priced> {
+  const menu = await catalogue(c, workspaceId);
+  let priced: Priced;
+  try {
+    priced = priceOrder(menu, input.items, input.delivery);
+  } catch (err) {
+    throw new HttpError(422, (err as Error).message);
+  }
+  if (priced.amount_fils < MIN_AMOUNT_FILS) throw new HttpError(422, "Ziina's minimum payment is AED 2.00");
+  return priced;
+}
+
 export async function createDraft(workspaceId: string, input: DraftInput): Promise<Order> {
   return tx(async (c) => {
-    const priced = priceOrder(await catalogue(c, workspaceId), input.items, input.delivery);
-    if (priced.amount_fils < MIN_AMOUNT_FILS) throw new HttpError(422, "Ziina's minimum payment is AED 2.00");
+    const priced = await priceDraft(c, workspaceId, input);
     const id = randomUUID();
     await c.query(
       `insert into orders (id, workspace_id, ref, customer_name, items, notes, delivery_fils, amount_fils)
@@ -88,6 +99,28 @@ export async function createDraft(workspaceId: string, input: DraftInput): Promi
     );
     const order = await reload(c, id);
     await emit(c, workspaceId, "order.created", order);
+    return order;
+  });
+}
+
+const lineKey = (items: LineItem[]) => items.map((i) => `${i.product_id}:${i.qty}`).sort().join();
+
+/** Apply a customer's correction to a draft. Returns null when nothing changes or a link was already requested. */
+export async function updateDraft(workspaceId: string, orderId: string, input: DraftInput): Promise<Order | null> {
+  return tx(async (c) => {
+    const r = await c.query("select * from orders where id = $1 and workspace_id = $2 and status = 'draft' and link_state = 'none' for update", [orderId, workspaceId]);
+    const o = r.rows[0] as Order | undefined;
+    if (!o) return null;
+    const priced = await priceDraft(c, workspaceId, input);
+    const name = input.customer_name.slice(0, 80);
+    const notes = input.notes ?? null;
+    if (lineKey(o.items) === lineKey(priced.items) && o.delivery_fils === priced.delivery_fils && o.customer_name === name && o.notes === notes) return null;
+    await c.query(
+      "update orders set customer_name = $2, items = $3, notes = $4, delivery_fils = $5, amount_fils = $6, updated_at = now() where id = $1",
+      [orderId, name, JSON.stringify(priced.items), notes, priced.delivery_fils, priced.amount_fils],
+    );
+    const order = await reload(c, orderId);
+    await emit(c, workspaceId, "order.updated", order);
     return order;
   });
 }

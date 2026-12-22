@@ -79,6 +79,8 @@ function finish(out: z.infer<typeof ModelOutput>, catalogue: Product[], parser: 
   };
 }
 
+export const CORRECTION = /\b(make it|change (it )?to|actually)\b/i;
+
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, single: 1, two: 2, couple: 2, pair: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, dozen: 12,
 };
@@ -96,7 +98,7 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
 
   for (const message of messages) {
     let text = ` ${message.toLowerCase().replace(/[^a-z0-9'\s]/g, " ").replace(/\s+/g, " ")} `;
-    const setTo = /\b(make it|change (it )?to|actually)\b/.test(text);
+    const setTo = CORRECTION.test(text);
     for (const { alias, p } of names) {
       const at = text.indexOf(` ${alias} `);
       if (at < 0) continue;
