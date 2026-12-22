@@ -35,7 +35,9 @@ export function HostedPayment({ id }: { id: string }) {
     if (intent?.status !== "completed" || !intent.success_url) return;
     const embedded = new URLSearchParams(window.location.search).has("embedded");
     if (embedded) return;
-    const t = window.setTimeout(() => window.location.assign(intent.success_url!.replace("{PAYMENT_INTENT_ID}", intent.id)), 1400);
+    const target = intent.success_url.replace("{PAYMENT_INTENT_ID}", intent.id);
+    if (!URL.canParse(target) || new URL(target).origin !== window.location.origin) return;
+    const t = window.setTimeout(() => window.location.assign(target), 1400);
     return () => window.clearTimeout(t);
   }, [intent]);
 
@@ -57,7 +59,6 @@ export function HostedPayment({ id }: { id: string }) {
 
   const amount = intent ? `${intent.currency_code} ${(intent.amount / 100).toFixed(2)}` : "…";
   const done = intent?.status === "completed";
-  const failed = intent?.status === "failed";
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-white px-5 pb-6 pt-6 font-sans text-[#15131f]" style={{ cursor: "auto" }}>
@@ -79,6 +80,8 @@ export function HostedPayment({ id }: { id: string }) {
             <div className="mt-10 text-center text-sm text-[#5c5a6b]">Processing…</div>
           ) : intent.status === "canceled" ? (
             <div className="mt-10 text-center text-sm text-[#5c5a6b]">This payment link has expired.</div>
+          ) : intent.status === "failed" ? (
+            <p className="mt-10 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{intent.latest_error?.message ?? "Payment failed"}. No money was taken.</p>
           ) : (
             <form
               className="mt-6 flex flex-col gap-3"
@@ -87,7 +90,6 @@ export function HostedPayment({ id }: { id: string }) {
                 void act("success");
               }}
             >
-              {failed && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{intent.latest_error?.message ?? "Payment failed"}. Try again.</p>}
               <Field label="Card number" value="4242 4242 4242 4242" />
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Expiry" value="12 / 30" />

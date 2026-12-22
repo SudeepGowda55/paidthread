@@ -91,6 +91,11 @@ export async function createIntent(accountId: string, body: CreatePaymentIntentD
   if (!body.currency_code || !/^[A-Z]{3}$/.test(body.currency_code)) throw new MockHttpError(400, "currency_code must be a 3-letter ISO-4217 code");
   if (body.expiry !== undefined && !(Number(body.expiry) > Date.now())) throw new MockHttpError(400, "expiry must be a future date");
   if (body.test === false) throw new MockHttpError(400, "This mock only creates test payment intents");
+  // The hosted page redirects to these from this site's own domain, so the mock only takes this site's URLs.
+  for (const key of ["success_url", "cancel_url", "failure_url"] as const) {
+    const url = body[key];
+    if (url && !(URL.canParse(url) && new URL(url).origin === new URL(config().publicUrl).origin)) throw new MockHttpError(400, `${key} must be a URL on ${config().publicUrl}`);
+  }
   await ensureAccount(accountId);
   const r = await (await db()).query(
     `insert into ziina_mock.payment_intents (id, account_id, operation_id, amount, currency_code, message, status, test, success_url, cancel_url, failure_url, expiry, created_at)
@@ -131,7 +136,7 @@ export async function pay(id: string, outcome: "success" | "decline", defer: Def
     const r = await c.query("select * from ziina_mock.payment_intents where id = $1 for update", [id]);
     const intent = r.rows[0] as IntentRow | undefined;
     if (!intent) throw new MockHttpError(404, "Payment intent not found");
-    if (intent.status !== "requires_payment_instrument" && intent.status !== "failed") throw new MockHttpError(409, `Payment intent is ${intent.status}`);
+    if (intent.status !== "requires_payment_instrument") throw new MockHttpError(409, `Payment intent is ${intent.status}`);
     const u = await c.query("update ziina_mock.payment_intents set status = 'pending', latest_error = null where id = $1 returning *", [id]);
     return u.rows[0] as IntentRow;
   });
