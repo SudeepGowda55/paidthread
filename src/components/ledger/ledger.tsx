@@ -20,7 +20,7 @@ type Chaos = typeof import("../../../data/chaos-200.json");
 const PROBES = [
   { kind: "forged_signature", title: "Forge a signature", text: "A completed-payment event signed with a guessed secret.", expect: "401, order untouched" },
   { kind: "wrong_ip", title: "Send from a stranger", text: "A correctly signed event from an address Ziina does not use.", expect: "403, order untouched" },
-  { kind: "replay", title: "Replay the last event", text: "The exact bytes of the last accepted event, sent again, as a retry would.", expect: "200, ignored as duplicate" },
+  { kind: "replay", title: "Replay the last event", text: "The last accepted event, signed and sent again, as a retry would.", expect: "200, ignored as duplicate" },
   { kind: "stale", title: "Deliver an old status late", text: "A 'pending' event for a payment that already completed.", expect: "200, ignored as older" },
 ] as const;
 
@@ -140,8 +140,8 @@ export function Ledger({ chaos }: { chaos: Chaos }) {
         </div>
         <div className="panel overflow-hidden">
           <header className="border-b border-[var(--color-line)] px-5 py-4">
-            <h2 className="display text-3xl">What the backend accepted</h2>
-            <p className="label mt-1">append-only log of every request to /api/webhooks/ziina</p>
+            <h2 className="display text-3xl">What the backend received</h2>
+            <p className="label mt-1">log of every request to /api/webhooks/ziina, until you reset the sandbox</p>
           </header>
           <ul className="max-h-[460px] divide-y divide-[var(--color-line)] overflow-y-auto" data-lenis-prevent>
             {(data?.webhooks ?? []).map((w) => (

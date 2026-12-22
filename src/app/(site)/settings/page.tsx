@@ -30,7 +30,7 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto max-w-[1100px] px-5 pb-20 pt-28 md:px-8">
       <p className="label mb-3">Settings · read from the environment</p>
-      <SendReveal text="One variable to go live." className="display text-6xl md:text-7xl" italic={["live."]} />
+      <SendReveal text="No code changes to go live." className="display text-6xl md:text-7xl" italic={["live."]} />
       <dl className="panel mt-10 divide-y divide-[var(--color-line)]">
         {rows.map(([k, v]) => (
           <div key={k} className="grid gap-1 px-5 py-4 md:grid-cols-[240px_1fr]">
@@ -46,7 +46,7 @@ ZIINA_TOKEN=<token with write_payment_intents, write_refunds, write_webhooks>
 ZIINA_WEBHOOK_SECRET=<random string>
 ZIINA_TEST_MODE=true`}</pre>
         <p className="mt-3 max-w-2xl text-sm text-[var(--color-ink-2)]">
-          Nothing else changes: the backend only reaches the mock over HTTP, with the same paths and bodies as Ziina&apos;s API, so the same code calls Ziina once the base URL points there. I have not run it against the real API (that needs a Ziina business account).
+          Nothing else changes: the backend only reaches the mock over HTTP, with the same paths and bodies as Ziina&apos;s API, so the same code calls Ziina once the base URL, token and webhook secret are set. I have not run it against the real API (that needs a Ziina business account).
         </p>
       </section>
       <Disclaimer className="mt-16 max-w-3xl" />

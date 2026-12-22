@@ -18,7 +18,7 @@ export function WebhookFeed({ webhooks, lastSweep, compact = false }: { webhooks
       <header className="flex items-baseline gap-3 border-b border-[var(--color-line)] px-4 py-3">
         <h2 className="display text-2xl">Webhooks</h2>
         <span className="label ml-auto">
-          {lastSweep ? `reconciler: last ran ${new Date(lastSweep.started_at).toLocaleTimeString("en-GB")}, fixed ${lastSweep.fixed}` : "reconciler idle"}
+          {lastSweep ? `reconciler (all sandboxes): last ran ${new Date(lastSweep.started_at).toLocaleTimeString("en-GB")}` : "reconciler idle"}
         </span>
       </header>
       <ul className={`divide-y divide-[var(--color-line)] overflow-y-auto ${compact ? "max-h-[220px]" : "max-h-[620px]"}`} data-lenis-prevent>

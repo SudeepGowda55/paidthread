@@ -67,7 +67,7 @@ create table if not exists messages (
 );
 create index if not exists messages_ws_idx on messages (workspace_id, id);
 
--- Append-only log of every webhook request, accepted or not.
+-- Log of every webhook request, accepted or not.
 create table if not exists webhook_events (
   id          bigserial primary key,
   received_at timestamptz not null default now(),

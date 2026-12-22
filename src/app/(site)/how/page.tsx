@@ -14,10 +14,10 @@ export const metadata = pageMeta(
 const DECISIONS: [string, string][] = [
   ["Prices never come from the model", "The model returns product ids and quantities only. The server checks every id against the menu, drops sold-out items, and prices from the products table in fils."],
   ["One payment intent per order", "Ziina's create call takes no idempotency key, so the order row is the lock: SELECT … FOR UPDATE, mark it \"creating\", call Ziina, store the intent. Later clicks get the stored link. A call that times out leaves the order \"unknown\" rather than quietly creating a second link."],
-  ["Checks before trust", "The webhook route reads the raw body, checks the source address against Ziina's four published IPs and the X-Hmac-Signature with a constant-time compare, and only then parses JSON."],
+  ["Checks before trust", "The webhook route reads the raw body, checks the source address against Ziina's four published IPs and the X-Hmac-Signature with a constant-time compare. Nothing in the body changes an order until both pass; rejected requests are parsed only to log them."],
   ["Statuses only move forward", "Ziina's events have no id or sequence number and failed deliveries are retried, so repeats and late arrivals happen. A status is applied only if it ranks above the current one; terminal statuses never change. The route still answers 200 so Ziina stops retrying."],
   ["A reconciler, not hope", "Ziina retries a webhook three times. Any order that has waited past the threshold is read straight from GET /payment_intent/{id}. FOR UPDATE SKIP LOCKED and an advisory lock let several sweeps run without polling an order twice."],
-  ["Refund ids made once", "The refund row and its UUID are written before the call; a retry sends the same id, which Ziina's API treats as the same refund."],
+  ["Refund ids made once", "The refund row and its UUID are written before the call; a retry sends the same id, so a repeat can be recognised as the same refund (the mock does this; Ziina's docs only ask for a client-generated UUID)."],
   ["Outbox for the live view", "Each change writes an events row in the same transaction. The console tails it over server-sent events and resumes with Last-Event-ID, so it works across serverless instances."],
 ];
 
@@ -25,7 +25,7 @@ const LIMITS = [
   "It runs against a mock of Ziina's API, built from the public OpenAPI spec. I have not run it against the real API, which needs a Ziina business account.",
   "The chat is simulated. A real build would read Instagram or WhatsApp Business messages through Meta's APIs.",
   "On the mock, the address check uses the address the mock says it stands in for; with the live API it reads X-Forwarded-For.",
-  "The reconciler runs while a console is open (and from a cron). In production it would be a scheduled worker.",
+  "The reconciler runs while a console with a waiting order is open; a GET endpoint is ready for a cron. In production it would be a scheduled worker.",
   "If Ziina's create call times out, the order is marked \"unknown\" for a person to check, because the API has no way to look up an intent by a client key.",
 ];
 
@@ -38,7 +38,7 @@ POST /api/webhooks/ziina        raw Ziina event        IP + HMAC checked, forwar
 POST /api/reconcile                                    sweep orders whose webhook never came
 GET  /api/events                                       server-sent events (Last-Event-ID)
 GET  /api/ledger                                       counts, webhook log, delivery log
-POST /api/probe                 {kind}                 forged / wrong IP / replay / stale webhook
+POST /api/probe                 {kind}                 forged_signature | wrong_ip | replay | stale
 
 Mock Ziina (same paths and bodies as api-v2.ziina.com/api):
 POST /api/mock-ziina/payment_intent   GET /api/mock-ziina/payment_intent/:id
@@ -52,7 +52,7 @@ export default function HowPage() {
       <p className="label mb-3">How it works</p>
       <SendReveal text="Stitched end to end." className="display max-w-4xl text-6xl md:text-8xl" italic={["end"]} />
       <p className="mt-5 max-w-2xl text-[var(--color-ink-2)]">
-        A Next.js app on Vercel with Postgres. The backend talks to Ziina&apos;s API over HTTP; with no Ziina token it talks to a bundled mock that follows Ziina&apos;s published OpenAPI spec, so the same code would call the real API once the base URL changes.
+        A Next.js app on Vercel with Postgres. The backend talks to Ziina&apos;s API over HTTP; with no Ziina token it talks to a bundled mock that follows Ziina&apos;s published OpenAPI spec, so the same code would call the real API once the base URL and token change.
       </p>
 
       <section className="mt-12">
