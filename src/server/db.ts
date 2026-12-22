@@ -23,10 +23,16 @@ async function ensureSchema(): Promise<void> {
   globalForPool.__ptSchema ??= (async () => {
     const client = await pool().connect();
     try {
-      await client.query("select pg_advisory_lock(727274)");
+      // The lock ends with the transaction. A session lock can outlive us behind a pooler (Neon runs the
+      // unlock on another connection), and then every new instance waits for it forever.
+      await client.query("begin");
+      await client.query("select pg_advisory_xact_lock(727275)");
       await client.query(SCHEMA);
+      await client.query("commit");
+    } catch (err) {
+      await client.query("rollback").catch(() => {});
+      throw err;
     } finally {
-      await client.query("select pg_advisory_unlock(727274)").catch(() => {});
       client.release();
     }
   })().catch((err) => {
