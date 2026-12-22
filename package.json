@@ -11,8 +11,7 @@
     "build": "next build",
     "start": "next start -p 4620",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "db:migrate": "node --experimental-strip-types scripts/migrate.ts"
+    "test": "vitest run"
   },
   "license": "MIT",
   "dependencies": {
