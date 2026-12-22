@@ -11,7 +11,7 @@ function pool(): Pool {
     const local = /localhost|127\.0\.0\.1/.test(url);
     globalForPool.__ptPool = new Pool({
       connectionString: url,
-      ssl: local ? undefined : { rejectUnauthorized: false },
+      ssl: local ? undefined : true,
       max: local ? 10 : 3,
       idleTimeoutMillis: 10_000,
     });
