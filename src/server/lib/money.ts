@@ -29,6 +29,7 @@ export interface Priced {
 
 export const DELIVERY_FILS = 1500;
 export const FREE_DELIVERY_FROM_FILS = 20000;
+export const MAX_QTY = 50; // of one item; above this chat.ts asks the merchant first
 
 /** Prices always come from the catalogue. The model only says which products and how many. */
 export function priceOrder(
@@ -43,7 +44,7 @@ export function priceOrder(
   for (const [id, qty] of merged) {
     const p = byId.get(id);
     if (!p || !p.active) throw new Error(`Unknown or unavailable product: ${id}`);
-    if (!Number.isInteger(qty) || qty < 1 || qty > 50) throw new Error(`Bad quantity for ${p.name}: ${qty}`);
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw new Error(`Bad quantity for ${p.name}: ${qty}`);
     items.push({ product_id: id, name: p.name, qty, unit_fils: p.price_fils, line_fils: p.price_fils * qty });
   }
   const subtotal = items.reduce((s, i) => s + i.line_fils, 0);

@@ -110,10 +110,28 @@ describe("rule-based parser (fallback when no model is available)", () => {
     ["2 karak, call 050 123 4567, deliver to Al Warqa 3", "karak 2"],
     ["deliver to Al Warqa 3, 2 karak", "karak 2"],
     ["3 karak to villa 12, Jumeirah 1 by 5 pm", "karak 3"],
+    // The pack size in a menu name is not a quantity.
+    ["Luqaimat tray (20) please", "luqaimat 1"],
+    ["Luqaimat trays (20) x 2", "luqaimat 2"],
+    ["1 Date cookie box (12) and 2 Luqaimat tray (20)", "date-cookies 1, luqaimat 2"],
+    ["2 boxes of 12 date cookies", "date-cookies 2"],
+    ["1 × Luqaimat tray (20), 2 × Karak chai bottle (500 ml). Total AED 76.00.", "luqaimat 1, karak 2"],
+    // Other numbers next to a clear quantity.
+    ["2 karak please, my number is +971 50 123 4567", "karak 2"],
+    ["2 karak for 24 December", "karak 2"],
+    ["2 karak on 24/12", "karak 2"],
+    ["2 karak to unit 304, Marina Gate", "karak 2"],
+    ["one kunafa for ten people, pick up", "kunafa-cheesecake 1"],
+    ["2 karak around 6", "karak 2"],
+    ["2 karak between 4 and 6", "karak 2"],
+    ["2 karak. Order #4521 last time was great", "karak 2"],
+    ["in june 60 karak", "karak 60"],
   ])("reads %s", (message, want) => expect(read(message)).toBe(want));
   it.each([
     "one hundred and twenty karak", "a few karak", "karak, a few please", "dozens of karak", "2.5 karak", "one and a half dozen karak", "5-6 karak", "2k karak", "karak 2 luqaimat",
     "karak deliver to Marina 60", "2 karak deliver to Marina and make it 60", "a carton of karak", "karak and kunafa, 2 each", "karak for the shop 60 bottles", "karak for 60 people", "60 bottles",
+    "is the luqaimat tray 20 pieces?", "3 maamoul, sorry 4 maamoul", "2 karak please, yes 2 karak", "karak for the office 60", "karak by 60", "karak please, 12 Marina Street",
+    "2 karak, make that 60", "2 karak and 3 brownies", "karak two to three", "send 4 or 5 karak",
   ])("asks instead of guessing: %s", (message) => expect(read(message)).toBe("ask"));
   it("applies a lone new quantity only when the order has exactly one item", () => {
     expect(read("3 maamoul boxes", "actually make it 4")).toBe("maamoul 4");
@@ -125,6 +143,14 @@ describe("rule-based parser (fallback when no model is available)", () => {
     expect(read("3 maamoul", "actually no maamoul")).toBe("ask");
     expect(read("3 maamoul", "actually deliver to Al Warqa 5")).toBe("maamoul 3");
     expect(read("3 maamoul", "actually deliver the maamoul to villa 12")).toBe("maamoul 3");
+  });
+  it("takes the next clear quantity as the answer to a question", () => {
+    expect(read("a few karak", "yes 5")).toBe("karak 5");
+    expect(read("60 karak", "20 karak")).toBe("karak 20");
+    expect(read("3 maamoul, sorry 4 maamoul", "4 maamoul")).toBe("maamoul 4");
+    expect(read("2 karak and a luqaimat", "actually make it 4", "4 karak")).toBe("karak 4, luqaimat 1");
+    expect(read("a few karak", "2 luqaimat")).toBe("ask");
+    expect(read("a few karak", "add 2 more karak")).toBe("ask");
   });
 });
 

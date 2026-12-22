@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Product } from "../lib/money";
+import { MAX_QTY, type Product } from "../lib/money";
 import { chatJson, llmInfo } from "./llm";
 
 export interface ParsedOrder {
@@ -114,15 +114,44 @@ function readQty(words: string[]): number {
 const UNIT = "x|qty|quantity|pcs?|pieces?|box(?:es)?|trays?|bottles?|loaf|loaves|cakes?|cookies|please|pls";
 /** Words that may stand between a product and the quantity after it: "karak bottles, x 60". */
 const BETWEEN = new RegExp(`^(?:,|${UNIT})$`);
-/** All a message may hold besides the number to count as a correction of the only item: "sorry, make it 4 boxes". */
-const CORRECTION_FILLER = new RegExp(`^(?:,|and|no|wait|sorry|actually|make|it|that|change|to|just|only|instead|${UNIT})$`);
+const PACK_AFTER = new RegExp(` @(\\S+)((?: (?:${UNIT}))*) pack(\\d+) `, "g");
+/** All a message may hold besides the number to count as a new quantity for the only item: "sorry, make it 4 boxes", "yes 2". */
+const CORRECTION_FILLER = new RegExp(`^(?:,|and|no|wait|sorry|actually|make|it|that|change|to|just|only|instead|yes|yeah|ok|okay|i|mean|meant|want|${UNIT})$`);
 /** These count only in front of a product: "karak, many thanks" is not a quantity. */
 const ONLY_BEFORE_ITEM = /^(?:(?:a|an|one|many|some|lots?)(?: |$))+$/;
-/** A number after one of these is a time or an address. */
-const TIME_OR_PLACE = /^(?:at|by|until|before|after|villa|flat|apt|apartment|building|street|road|warehouse|cluster|floor|office|shop|tower|block|room|gate|phase|jumeirah|barsha|quoz)$/;
-const NOT_QTY = /\b\d{1,2}:\d{2}\b|\b\d+\s*(?:am|pm|o'?clock|ml|aed|dhs?|dirhams?|mins?|minutes|hours?|hrs?|st|nd|rd|th)\b|\b(?:aed|dhs?)\s*\d+\b|\b(?:0|971)\d(?:[ -]?\d){7,}\b/g;
+/** "Luqaimat tray (20)", "a box of 12 date cookies": the number belongs to the menu name when it is that product's pack size. */
+const packSize = (p?: Product) => p?.name.match(/\((\d+)\)/)?.[1];
+
+// What the words before (or after) a number say about it, for numbers that belong to no product.
+const TIME = /\b(?:at|by|until|till|before|after|around)$/;
+const ADDRESS = "villa|house|flat|apt|apartment|unit|building|floor|street|road|warehouse|cluster|gate|phase|block|jumeirah|barsha|quoz";
+/** "villa 12", but not "for the villa 12". */
+const ADDRESS_NUMBER = new RegExp(`(?<!\\b(?:the|my|our|your) )\\b(?:${ADDRESS})$`);
+const ROOM = /\b(?:office|shop|room|tower)$/;
+const RANGE_END = /\b(?:between|from|at|around) \S+ (?:and|to|or|till|until)$/;
 /** "deliver to Al Warqa 3": the number belongs to the address. */
 const DELIVERY_PLACE = /\b(?:deliver\w*|send|drop)\b(?: (?!and |make |change )[a-z']+)* (?:to|in|at)(?: (?!and |make |change )[a-z']+)+$/;
+const PEOPLE = /^(?:people|persons?|guests?|pax|kids|adults|friends|of us)\b/;
+/** Words that lead into a quantity: "make it 60", "2 karak and 3 ...", or a number that starts its own clause. */
+const LEAD = /(?:^|,|\b(?:and|or|x|it|that|them|make|be|do|want|need|get|have|take|send|actually|sorry|no|wait|just|only|say|said|mean|meant|rather|yes|maybe|then|packs|boxes|change to))$/;
+const COUNTED = new RegExp(`^(?:more|extra|(?!please|pls)(?:${UNIT}))$`);
+
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|march|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|may(?! (?:be|i|we|you)\\b))";
+const NOT_QTY = new RegExp(
+  [
+    String.raw`\+\d(?:[ ()-]{0,2}\d){7,}\b`, // phone numbers
+    String.raw`\b(?:0|971[ -]?)\d(?:[ -]?\d){7,}\b`,
+    String.raw`\b\d{1,2}/\d{1,2}/\d{2,4}\b`, // dates
+    String.raw`\b(?:1[3-9]|2\d|3[01])/(?:1[0-2]|0?[1-9])\b`,
+    String.raw`(?<=\b(?:on|by|before) )\d{1,2}/\d{1,2}\b`,
+    String.raw`\b(?:3[01]|[12]?\d)(?:st|nd|rd|th)?(?: of)? ${MONTH}\b`,
+    String.raw`\b${MONTH} (?:3[01]|[12]?\d)(?:st|nd|rd|th)?\b(?! *[a-z])`, // "in june 60 karak" and "july 5 karak" are orders
+    String.raw`\b\d{1,2}:\d{2}\b`,
+    String.raw`\b\d+(?:\.\d+)?\s*(?:am|pm|o'?clock|ml|aed|dhs?|dirhams?|mins?|minutes|hours?|hrs?|st|nd|rd|th)\b`,
+    String.raw`\b(?:aed|dhs?)\s*\d+(?:\.\d+)?\b`,
+  ].join("|"),
+  "g",
+);
 /** Changes relative to something else ("2 each", "no karak"), which these rules cannot work out. */
 const RELATIVE = /\b(each|double|twice|triple|instead)\b|\b(no|less|fewer|except|without|remove|cancel) (the |my )?@/;
 
@@ -132,10 +161,13 @@ function normalise(message: string): string {
     .toLowerCase()
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[×*]/g, " x ")
-    .replace(/[+&]/g, " and ")
     .replace(/(\d),(?=\d{3}\b)/g, "$1")
-    .replace(/(?<=[a-z])-(?=[a-z])/g, " ")
     .replace(NOT_QTY, " , ")
+    .replace(/[+&]/g, " and ")
+    .replace(/#/g, " number ")
+    .replace(/(?<=[a-z])-(?=[a-z])/g, " ")
+    .replace(new RegExp(`\\b(${ADDRESS}) (?:no\\b\\.?|number\\b)`, "g"), "$1 ")
+    .replace(/\(\s*(\d+)\s*(?:pcs?|pieces?)?\s*\)|(?<=\b(?:box|boxes|tray|trays|pack|packs) )of (\d+)\b/g, " pack$1$2 ")
     .replace(new RegExp(`(\\d)(${UNIT})\\b`, "g"), "$1 $2")
     .replace(/\bx(?=\d)/g, "x ")
     .replace(/(?<!\d)\.|\.(?!\d)|[^a-z0-9'.\s]|\n/g, " , ");
@@ -147,6 +179,7 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
   const items = new Map<string, number>();
   const unavailable = new Set<string>();
   const unclear = new Set<string>();
+  const byId = new Map(catalogue.map((p) => [p.id, p]));
   let delivery = false;
   let name: string | null = null;
   let notes: string | null = null;
@@ -156,8 +189,14 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
 
   for (const message of messages) {
     let text = normalise(message);
-    const setTo = CORRECTION.test(text);
+    // After a question about a quantity, the next clear one is the answer: it replaces, it does not add.
+    const asked = unclear.size > 0 || [...items.values()].some((q) => q > MAX_QTY);
+    const setTo = asked || CORRECTION.test(text);
     for (const { alias, p } of names) text = text.replaceAll(` ${alias} `, () => ` @${p.id} `);
+    text = text
+      .replace(PACK_AFTER, (all, id: string, unit: string, n: string) => (packSize(byId.get(id)) === n ? ` @${id}${unit} ` : all))
+      .replace(/ pack(\d+) @(\S+) /g, (all, n: string, id: string) => (packSize(byId.get(id)) === n ? ` @${id} ` : all))
+      .replace(/ pack(\d+) /g, " $1 ");
     const words = text.trim().split(" ");
     const isItem = (i: number) => words[i]?.startsWith("@");
 
@@ -173,43 +212,67 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
       while (next < end + 3 && !isItem(next) && words[next] !== "," && words[next] !== "and" && !isQty(words[next])) next++;
       let prev = start - 1;
       while (BETWEEN.test(words[prev] ?? "")) prev--;
+      const people = PEOPLE.test(words.slice(end, end + 2).join(" "));
       const touching = isItem(prev) && !qtyOf.has(prev) && !words.slice(prev, start).includes(",");
       let at = -1;
-      if (isItem(next)) at = !touching ? next : words[start - 1] === "x" ? prev : -1; // "karak 2 luqaimat" could mean either
-      else if (isItem(prev) && !ONLY_BEFORE_ITEM.test(phrase.join(" "))) at = prev;
-      if (at >= 0 && !qtyOf.has(at)) qtyOf.set(at, readQty(phrase));
+      if (people) at = -1;
+      else if (isItem(next)) at = !touching ? next : words[start - 1] === "x" ? prev : -1; // "karak 2 luqaimat" could mean either
+      // Across a comma only when the number stands alone: "karak, 60 please", not "karak, 12 Marina Street".
+      else if (isItem(prev) && !ONLY_BEFORE_ITEM.test(phrase.join(" ")) && (!words.slice(prev, start).includes(",") || /^(?:and)?$/.test(words[end] ?? "") || BETWEEN.test(words[end]))) at = prev;
+      if (at >= 0 && !qtyOf.has(at)) {
+        const qty = readQty(phrase);
+        // "luqaimat tray 20 pieces" may be the pack or the order.
+        const pack = at === prev && words[start - 1] !== "x" && String(qty) === packSize(byId.get(words[at].slice(1)));
+        qtyOf.set(at, pack ? NaN : qty);
+      }
       else loose.push({ phrase, start, end });
     }
 
     const mentioned = new Map<Product, number[]>();
     words.forEach((w, i) => {
       if (!isItem(i)) return;
-      const p = catalogue.find((c) => c.id === w.slice(1))!;
+      const p = byId.get(w.slice(1))!;
       const qtys = mentioned.get(p) ?? [];
       if (qtyOf.has(i)) qtys.push(qtyOf.get(i)!);
       mentioned.set(p, qtys);
     });
+    const answered = new Set<string>();
     const adding = setTo && /\b(add|more|extra|another)\b/.test(text);
     for (const [p, qtys] of mentioned) {
       // Named without a number: one, or whatever it already was.
-      const qty = qtys.length ? qtys.reduce((a, b) => a + b) : (items.get(p.id) ?? 1);
+      const qty = qtys.length ? qtys[0] : (items.get(p.id) ?? 1);
       if (!p.active) unavailable.add(p.name);
-      else if (RELATIVE.test(text) || (adding && items.has(p.id)) || !Number.isInteger(qty) || qty < 1 || (setTo && qtys.length > 1)) unclear.add(p.name);
-      else items.set(p.id, setTo || !qtys.length ? qty : (items.get(p.id) ?? 0) + qty);
+      else if (RELATIVE.test(text) || (adding && (items.has(p.id) || unclear.has(p.name))) || !Number.isInteger(qty) || qty < 1 || qtys.length > 1) unclear.add(p.name);
+      else {
+        items.set(p.id, setTo || !qtys.length ? qty : (items.get(p.id) ?? 0) + qty);
+        if (qtys.length) answered.add(p.name);
+      }
     }
 
     const correction = !mentioned.size && loose.length === 1 && (setTo || /\b(sorry|no|wait|instead)\b/.test(text)) && words.every((w) => isQty(w) || CORRECTION_FILLER.test(w));
     if (correction) {
       const qty = readQty(loose[0].phrase);
-      if (items.size === 1 && Number.isInteger(qty) && qty >= 1) items.set([...items.keys()][0], qty);
-      else unclear.add(`"${loose[0].phrase.join(" ")}"`);
+      const only = new Set([...items.keys(), ...catalogue.filter((p) => unclear.has(p.name)).map((p) => p.id)]);
+      if (only.size === 1 && Number.isInteger(qty) && qty >= 1) {
+        items.set([...only][0], qty);
+        unclear.clear();
+      } else unclear.add(`"${loose[0].phrase.join(" ")}"`);
     } else {
-      const allCounted = words.every((_, i) => !isItem(i) || qtyOf.has(i));
-      for (const { phrase, start, end } of loose) {
-        const place = TIME_OR_PLACE.test(words[start - 1] ?? "") || (allCounted && DELIVERY_PLACE.test(words.slice(0, start).join(" ")));
-        const unit = words[end] !== "," && BETWEEN.test(words[end] ?? "");
-        if (!ONLY_BEFORE_ITEM.test(phrase.join(" ")) && (!place || unit)) unclear.add(`"${phrase.join(" ")}"`);
-      }
+      const counted = mentioned.size > 0 && [...mentioned.values()].every((qtys) => qtys.length);
+      const isOther = (start: number, end: number) => {
+        const before = words.slice(0, start).join(" ");
+        const after = words.slice(end).join(" ");
+        if (COUNTED.test(words[end] ?? "")) return false;
+        if (ADDRESS_NUMBER.test(before) || (TIME.test(before) && readQty(words.slice(start, end)) <= 12)) return true;
+        if (mentioned.size && !counted) return false; // it may be the missing quantity
+        if (TIME.test(before) || ROOM.test(before) || RANGE_END.test(before) || DELIVERY_PLACE.test(before) || PEOPLE.test(after)) return true;
+        return counted && !LEAD.test(before) && !(words[start - 1] === "to" && isQty(words[start - 2])) && !/^[^,]*@/.test(after);
+      };
+      const doubts = loose.filter(({ phrase, start, end }) => !ONLY_BEFORE_ITEM.test(phrase.join(" ")) && !isOther(start, end));
+      // A clear quantity answers the earlier question about that product, or about a number that belonged to none.
+      for (const name of answered) unclear.delete(name);
+      if (answered.size && !doubts.length) for (const u of unclear) if (u.startsWith('"')) unclear.delete(u);
+      for (const { phrase } of doubts) unclear.add(`"${phrase.join(" ")}"`);
     }
     if (/\b(deliver|delivery|send (it )?to|drop (it )?at|address)\b/.test(text)) delivery = true;
     if (/\b(pick ?up|collect)\b/.test(text)) delivery = false;
