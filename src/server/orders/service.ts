@@ -149,6 +149,10 @@ export function ensureWebhookRegistered(): Promise<void> {
  * leaves the order "unknown" instead of silently creating a second intent.
  */
 export async function createPaymentLink(workspaceId: string, orderId: string): Promise<{ order: Order; reused: boolean }> {
+  // Before the claim: a failure here means no intent was requested, so the order stays free to retry.
+  await ensureWebhookRegistered().catch((err) => {
+    throw new HttpError(502, (err as Error).message);
+  });
   const claim = await tx(async (c) => {
     const r = await c.query(
       `select *, extract(epoch from now() - link_started_at) as lock_age from orders where id = $1 and workspace_id = $2 for update`,
@@ -159,6 +163,8 @@ export async function createPaymentLink(workspaceId: string, orderId: string): P
     if (o.payment_intent_id) return { reused: true as const };
     if (o.status !== "draft") throw new HttpError(409, `Order is ${o.status}`);
     if (o.link_state === "creating" && Number(o.lock_age) < LINK_LOCK_SECONDS) throw new HttpError(409, "A payment link is already being created for this order");
+    // "unknown", or a "creating" lock whose owner never finished: Ziina may already hold an intent for this order.
+    if (o.link_state !== "none") throw new HttpError(409, "Ziina did not confirm the last attempt; check the dashboard before sending another link");
     await c.query("update orders set link_state = 'creating', link_started_at = now(), updated_at = now() where id = $1", [orderId]);
     return { reused: false as const, order: o as Order };
   });
@@ -168,7 +174,6 @@ export async function createPaymentLink(workspaceId: string, orderId: string): P
   const o = claim.order;
   let intent: PaymentIntentDto;
   try {
-    await ensureWebhookRegistered();
     intent = await ziina().createPaymentIntent({
       amount: o.amount_fils,
       currency_code: "AED",
@@ -241,7 +246,7 @@ export async function applyIntent(c: Db, intent: PaymentIntentDto, via: "webhook
   return { transition, order: updated };
 }
 
-/** Refund the whole order. The refund id is generated once and reused on retry, which Ziina treats as the same refund. */
+/** Refund the whole order. The refund id is generated once and reused on retry, so a repeat can be recognised as the same refund (the mock does this; Ziina's docs only ask for a client UUID). */
 export async function refundOrder(workspaceId: string, orderId: string): Promise<Order> {
   const refund = await tx(async (c) => {
     const r = await c.query("select * from orders where id = $1 and workspace_id = $2 for update", [orderId, workspaceId]);
