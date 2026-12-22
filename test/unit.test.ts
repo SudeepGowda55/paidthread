@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isAllowedIp, sign, sourceIp, verifySignature } from "@/server/webhooks/verify";
 import { orderStatusFor, paymentTransition, refundTransition } from "@/server/orders/state";
 import { priceOrder } from "@/server/lib/money";
-import { ruleParse } from "@/server/parser/order-parser";
+import { parseOrder, ruleParse } from "@/server/parser/order-parser";
 import { SEED_CATALOGUE } from "@/server/workspace";
 import { ZIINA_WEBHOOK_IPS } from "@/server/ziina/types";
 
@@ -87,5 +87,54 @@ describe("rule-based parser (fallback when no model is available)", () => {
     expect(r.items).toEqual([{ product_id: "kunafa-cheesecake", qty: 3 }]);
     expect(r.unavailable).toEqual(["Rose & cardamom celebration cake"]);
     expect(r.delivery).toBe(false);
+  });
+  const read = (...messages: string[]) => {
+    const r = ruleParse(messages, SEED_CATALOGUE);
+    return r.unclear.length ? "ask" : r.items.map((i) => `${i.product_id} ${i.qty}`).join(", ");
+  };
+  it.each([
+    ["a hundred karak bottles please", "karak 100"],
+    ["twenty five karak", "karak 25"],
+    ["karak x 60", "karak 60"],
+    ["karak bottles x60 and a luqaimat", "karak 60, luqaimat 1"],
+    ["a luqaimat and karak × 60", "luqaimat 1, karak 60"],
+    ["60x karak", "karak 60"],
+    ["1,000 karak", "karak 1000"],
+    ["٦٠ karak", "karak 60"],
+    ["5 dozen karak please", "karak 60"],
+    ["half a dozen karak", "karak 6"],
+    ["luqaimat 1, karak 3", "luqaimat 1, karak 3"],
+    ["2 loaves of bread", "sourdough 2"],
+    ["2 karak less sugar, pick up at 6, many thanks", "karak 2"],
+    ["3 karak to villa 12, Jumeirah 1 by 5 pm", "karak 3"],
+  ])("reads %s", (message, want) => expect(read(message)).toBe(want));
+  it.each([
+    "one hundred and twenty karak", "a few karak", "karak, a few please", "dozens of karak", "2.5 karak", "one and a half dozen karak", "5-6 karak", "2k karak", "karak 2 luqaimat",
+    "karak and kunafa, 2 each", "karak for the shop 60 bottles", "karak for 60 people", "60 bottles",
+  ])("asks instead of guessing: %s", (message) => expect(read(message)).toBe("ask"));
+  it("applies a lone new quantity only when the order has exactly one item", () => {
+    expect(read("3 maamoul boxes", "actually make it 4")).toBe("maamoul 4");
+    expect(read("2 sourdough loaves", "sorry, 3")).toBe("sourdough 3");
+    expect(read("3 maamoul boxes and a karak", "actually make it 4")).toBe("ask");
+    expect(read("actually make it 4")).toBe("ask");
+    expect(read("3 maamoul", "make it 2 more")).toBe("ask");
+    expect(read("3 maamoul", "actually no maamoul")).toBe("ask");
+    expect(read("3 maamoul", "actually deliver the maamoul to villa 12")).toBe("maamoul 3");
+  });
+});
+
+describe("model answers", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  it("keeps a quantity above the limit instead of falling back to the rules", async () => {
+    vi.stubEnv("LLM_PROVIDER", "groq");
+    vi.stubEnv("GROQ_API_KEY", "test");
+    const content = JSON.stringify({ kind: "order", items: [{ product_id: "karak", qty: 100 }] });
+    vi.stubGlobal("fetch", async () => Response.json({ choices: [{ message: { content } }] }));
+    const r = await parseOrder(["a hundred karak bottles please"], SEED_CATALOGUE, true);
+    expect(r.parser).toMatch(/^groq:/);
+    expect(r.items).toEqual([{ product_id: "karak", qty: 100 }]);
   });
 });

@@ -64,16 +64,19 @@ export async function handleCustomerMessage(workspaceId: string, text: string, c
     ...parsed.unknown.map((n) => `"${n}" is not on the menu`),
   ];
 
+  const doubt = parsed.unclear.length
+    ? `Quantity not clear for ${parsed.unclear.join(", ")}`
+    : parsed.items.some((i) => i.qty > MAX_QTY) && `More than ${MAX_QTY} of one item`;
+  if (doubt) {
+    await tx((c) => addMessage(c, workspaceId, "assistant", `${doubt}: confirm the quantity with the customer first.`, undefined, { kind: "limit", parser: parsed.parser }));
+    return { parsed, order: null };
+  }
+
   if (parsed.kind === "not_order" || parsed.items.length === 0) {
     const hint = problems.length
       ? `${problems.join("; ")}. Suggested reply: "Sorry, that one isn't available right now. Can I offer you something else from the menu?"`
       : "No order in this message yet.";
     await tx((c) => addMessage(c, workspaceId, "assistant", hint, undefined, { kind: "hint", parser: parsed.parser }));
-    return { parsed, order: null };
-  }
-
-  if (parsed.items.some((i) => i.qty > MAX_QTY)) {
-    await tx((c) => addMessage(c, workspaceId, "assistant", `More than ${MAX_QTY} of one item: confirm the quantity with the customer first.`, undefined, { kind: "limit", parser: parsed.parser }));
     return { parsed, order: null };
   }
 

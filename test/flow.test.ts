@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, db } from "@/server/db";
+import { handleCustomerMessage } from "@/server/orders/chat";
 import { createDraft, createPaymentLink, getOrder, refundOrder } from "@/server/orders/service";
 import { receiveWebhook, MOCK_SOURCE_IP_HEADER } from "@/server/webhooks/receiver";
 import { sign } from "@/server/webhooks/verify";
@@ -66,6 +67,33 @@ beforeEach(async () => {
 afterAll(async () => {
   await (await db()).query("delete from workspaces where id = $1", [ws]);
   await closeDb();
+});
+
+describe("chat", () => {
+  const say = (text: string) => handleCustomerMessage(ws, text, "Ahmed", "test");
+  const orders = async () => (await (await db()).query("select count(*)::int as n from orders where workspace_id = $1", [ws])).rows[0].n;
+  const lastReply = async () => (await (await db()).query("select body from messages where workspace_id = $1 and author = 'assistant' order by id desc limit 1", [ws])).rows[0].body;
+
+  it("asks the merchant instead of drafting a large or unreadable quantity", async () => {
+    const before = await orders();
+    for (const text of ["a hundred karak bottles please", "karak x 60", "5 dozen karak please"]) {
+      expect((await say(text)).order).toBeNull();
+      expect(await lastReply()).toBe("More than 50 of one item: confirm the quantity with the customer first.");
+    }
+    expect((await say("a few karak")).order).toBeNull();
+    expect(await lastReply()).toBe("Quantity not clear for Karak chai bottle (500 ml): confirm the quantity with the customer first.");
+    expect(await orders()).toBe(before);
+  });
+
+  it("applies a lone correction to a one-item draft and asks when there are two items", async () => {
+    const first = (await say("3 maamoul boxes")).order!;
+    const revised = (await say("actually make it 4")).order!;
+    expect(revised.id).toBe(first.id);
+    expect(revised.amount_fils).toBe(4 * 6500);
+    const two = (await say("2 karak and a luqaimat")).order!;
+    expect((await say("actually make it 4")).order).toBeNull();
+    expect((await getOrder(await db(), ws, two.id))?.amount_fils).toBe(two.amount_fils);
+  });
 });
 
 describe("payment link", () => {
