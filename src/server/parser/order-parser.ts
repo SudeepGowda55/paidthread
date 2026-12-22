@@ -139,8 +139,9 @@ const COUNTED = new RegExp(`^(?:more|extra|(?!please|pls)(?:${UNIT}))$`);
 const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|march|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|may(?! (?:be|i|we|you)\\b))";
 const NOT_QTY = new RegExp(
   [
-    String.raw`\+\d(?:[ ()-]{0,2}\d){7,}\b`, // phone numbers
-    String.raw`\b(?:0|971[ -]?)\d(?:[ -]?\d){7,}\b`,
+    // Phone numbers, never longer than the number itself: in "050 123 4567 60 karak" the 60 is a quantity.
+    String.raw`(?:\b0|(?:\+|\b00|\b)971[ -]?(?:\(0\)[ -]?)?)(?:5\d|[1-46-9])(?:[ -]?\d){7}\b`,
+    String.raw`\+(?!971)\d{1,3}(?:[ ()-]{0,2}(?!\d{3} *[a-z])\d{3,}){2,4}\b`,
     String.raw`\b\d{1,2}/\d{1,2}/\d{2,4}\b`, // dates
     String.raw`\b(?:1[3-9]|2\d|3[01])/(?:1[0-2]|0?[1-9])\b`,
     String.raw`(?<=\b(?:on|by|before) )\d{1,2}/\d{1,2}\b`,
@@ -224,8 +225,7 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
         // "luqaimat tray 20 pieces" may be the pack or the order.
         const pack = at === prev && words[start - 1] !== "x" && String(qty) === packSize(byId.get(words[at].slice(1)));
         qtyOf.set(at, pack ? NaN : qty);
-      }
-      else loose.push({ phrase, start, end });
+      } else loose.push({ phrase, start, end });
     }
 
     const mentioned = new Map<Product, number[]>();
@@ -249,7 +249,7 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
       }
     }
 
-    const correction = !mentioned.size && loose.length === 1 && (setTo || /\b(sorry|no|wait|instead)\b/.test(text)) && words.every((w) => isQty(w) || CORRECTION_FILLER.test(w));
+    const correction = !mentioned.size && loose.length === 1 && (setTo || /\b(sorry|no|wait|instead|yes|yeah|ok|okay)\b/.test(text)) && words.every((w) => isQty(w) || CORRECTION_FILLER.test(w));
     if (correction) {
       const qty = readQty(loose[0].phrase);
       const only = new Set([...items.keys(), ...catalogue.filter((p) => unclear.has(p.name)).map((p) => p.id)]);
@@ -266,6 +266,7 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
         if (ADDRESS_NUMBER.test(before) || (TIME.test(before) && readQty(words.slice(start, end)) <= 12)) return true;
         if (mentioned.size && !counted) return false; // it may be the missing quantity
         if (TIME.test(before) || ROOM.test(before) || RANGE_END.test(before) || DELIVERY_PLACE.test(before) || PEOPLE.test(after)) return true;
+        if (/\b(?:between|from)$/.test(before) && loose.some((l) => l.start === end + 1)) return true;
         return counted && !LEAD.test(before) && !(words[start - 1] === "to" && isQty(words[start - 2])) && !/^[^,]*@/.test(after);
       };
       const doubts = loose.filter(({ phrase, start, end }) => !ONLY_BEFORE_ITEM.test(phrase.join(" ")) && !isOther(start, end));

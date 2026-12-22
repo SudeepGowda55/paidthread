@@ -118,6 +118,9 @@ describe("rule-based parser (fallback when no model is available)", () => {
     ["1 × Luqaimat tray (20), 2 × Karak chai bottle (500 ml). Total AED 76.00.", "luqaimat 1, karak 2"],
     // Other numbers next to a clear quantity.
     ["2 karak please, my number is +971 50 123 4567", "karak 2"],
+    ["050 123 4567 60 karak", "karak 60"],
+    ["my number +971 50 123 4567 2 karak please", "karak 2"],
+    ["2 karak, +44 7700 900123", "karak 2"],
     ["2 karak for 24 December", "karak 2"],
     ["2 karak on 24/12", "karak 2"],
     ["2 karak to unit 304, Marina Gate", "karak 2"],
@@ -150,6 +153,7 @@ describe("rule-based parser (fallback when no model is available)", () => {
     expect(read("3 maamoul, sorry 4 maamoul", "4 maamoul")).toBe("maamoul 4");
     expect(read("2 karak and a luqaimat", "actually make it 4", "4 karak")).toBe("karak 4, luqaimat 1");
     expect(read("a few karak", "2 luqaimat")).toBe("ask");
+    expect(read("2 karak", "yes 2", "thanks")).toBe("karak 2");
     expect(read("a few karak", "add 2 more karak")).toBe("ask");
   });
 });
