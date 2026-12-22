@@ -14,7 +14,7 @@ Many small businesses sell inside Instagram and WhatsApp chats. ZiiBoard already
 
 | | |
 |---|---|
-| **Read the chat** | A model (Groq `openai/gpt-oss-20b`, falling back to `qwen/qwen3.8-27b` on a rate limit) reads the customer's messages, including later corrections ("actually make it 4"), and returns menu ids and quantities only. The server validates them with zod, drops sold-out items, and asks the merchant to clarify anything off-menu, any quantity above 50, and any quantity the rules cannot read. A rule-based parser takes over if the model is unavailable or rate limited. |
+| **Read the chat** | A model (Groq `openai/gpt-oss-20b`, falling back to `qwen/qwen3.8-27b`, `gpt-oss-120b` and then Kimi K3.1 on Amazon Bedrock when Groq is out of quota) reads the customer's messages, including later corrections ("actually make it 4"), and returns menu ids and quantities only. The server validates them with zod, drops sold-out items, and asks the merchant to clarify anything off-menu, any quantity above 50, and any quantity the rules cannot read. A rule-based parser takes over if the model is unavailable or rate limited. |
 | **Price it from the menu** | Every line is priced from the products table in fils (AED 129.00 = 12,900), with delivery under AED 200. The model never sees or states a price. The merchant gets a draft card. |
 | **One link per order** | "Send Ziina link" creates one payment intent, however many times it is pressed, and posts the link into the chat. |
 | **Signed, or it didn't happen** | The order turns paid only on a webhook from Ziina's four published addresses whose `X-Hmac-Signature` matches the raw body. Duplicates and late, older statuses are logged and ignored. |
