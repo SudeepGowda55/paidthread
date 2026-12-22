@@ -53,8 +53,10 @@ export function Nav() {
 }
 
 function MobileMenu() {
+  const pathname = usePathname();
+  // Keyed by path: the layout stays mounted, so a new page needs a fresh, closed menu.
   return (
-    <details className="relative ml-auto md:hidden">
+    <details key={pathname} className="relative ml-auto md:hidden">
       <summary className="list-none rounded-[10px] border border-[var(--color-line)] bg-white/80 px-3 py-1.5 text-sm font-medium">Menu</summary>
       <div className="bubble absolute right-0 mt-2 flex w-48 flex-col p-2">
         {NAV.map((n) => (

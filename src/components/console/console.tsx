@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, useWorkspace } from "@/lib/use-workspace";
 import { SendReveal } from "../send-reveal";
 import { Disclaimer } from "../disclaimer";
@@ -13,6 +13,12 @@ import { WebhookFeed } from "./webhook-feed";
 export function Console() {
   const { state, refresh, flash, live } = useWorkspace();
   const [phoneUrl, setPhoneUrl] = useState<string | null>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const openPhone = (url: string) => {
+    setPhoneUrl(url);
+    // Below xl the panels stack, so the phone opens off-screen; scroll to it once it has rendered.
+    if (window.innerWidth < 1280) requestAnimationFrame(() => side.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
 
   return (
     <main className="mx-auto max-w-[1500px] px-4 pb-16 pt-24 md:px-8">
@@ -41,15 +47,15 @@ export function Console() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[420px_minmax(0,1fr)_380px]">
-        <ChatPanel messages={state?.messages ?? []} orders={state?.orders ?? []} onOpenLink={setPhoneUrl} onChange={refresh} />
+        <ChatPanel messages={state?.messages ?? []} orders={state?.orders ?? []} onOpenLink={openPhone} onChange={refresh} />
         <OrdersTable
           orders={state?.orders ?? []}
           flash={flash}
           reconcileAfter={state?.settings.reconcileAfterSeconds ?? 20}
-          onOpen={setPhoneUrl}
+          onOpen={openPhone}
           onChange={refresh}
         />
-        <div className="flex flex-col gap-5">
+        <div ref={side} className="flex scroll-mt-20 flex-col gap-5">
           {phoneUrl ? <CustomerPhone url={phoneUrl} onClose={() => setPhoneUrl(null)} /> : null}
           <WebhookFeed webhooks={state?.webhooks ?? []} lastSweep={state?.lastSweep ?? null} compact={Boolean(phoneUrl)} />
         </div>
