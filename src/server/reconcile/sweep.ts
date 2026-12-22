@@ -75,7 +75,7 @@ export async function sweep(): Promise<SweepResult> {
     );
     if (fixed.length) {
       const ws = await c.query("select distinct workspace_id from orders where ref = any($1)", [fixed.map((f) => f.ref)]);
-      for (const w of ws.rows) await emit(c, w.workspace_id, "reconcile.run", { fixed });
+      for (const w of ws.rows) await emit(c, w.workspace_id, "reconcile.run", { fixed: fixed.length });
     }
   });
   return { checked: due.orders.length + due.refunds.length, fixed };
