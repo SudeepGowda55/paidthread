@@ -28,6 +28,7 @@ export async function handle(fn: () => Promise<unknown>) {
     return json(await fn());
   } catch (err) {
     if (err instanceof HttpError || err instanceof MockHttpError) return json({ message: err.message, code: String(err.status) }, err.status);
+    if ((err as { code?: string }).code === "22P02") return json({ message: "Not found", code: "404" }, 404); // Postgres: an id in the path is not a uuid.
     console.error(err);
     return json({ message: "Internal error", code: "500" }, 500);
   }
