@@ -14,7 +14,7 @@ Many small businesses sell inside Instagram and WhatsApp chats. ZiiBoard already
 
 | | |
 |---|---|
-| **Read the chat** | A model (Groq `openai/gpt-oss-20b`, falling back to `qwen/qwen3.8-27b` on a rate limit) reads the customer's messages, including later corrections ("actually make it 4"), and returns menu ids and quantities only. The server validates them with zod, drops sold-out items, and asks the merchant to clarify anything off-menu. A rule-based parser takes over if the model is unavailable or rate limited. |
+| **Read the chat** | A model (Groq `openai/gpt-oss-20b`, falling back to `qwen/qwen3.8-27b` on a rate limit) reads the customer's messages, including later corrections ("actually make it 4"), and returns menu ids and quantities only. The server validates them with zod, drops sold-out items, and asks the merchant to clarify anything off-menu, any quantity above 50, and any quantity the rules cannot read. A rule-based parser takes over if the model is unavailable or rate limited. |
 | **Price it from the menu** | Every line is priced from the products table in fils (AED 129.00 = 12,900), with delivery under AED 200. The model never sees or states a price. The merchant gets a draft card. |
 | **One link per order** | "Send Ziina link" creates one payment intent, however many times it is pressed, and posts the link into the chat. |
 | **Signed, or it didn't happen** | The order turns paid only on a webhook from Ziina's four published addresses whose `X-Hmac-Signature` matches the raw body. Duplicates and late, older statuses are logged and ignored. |
@@ -58,7 +58,7 @@ customer chat ──► order parser ──► orders service ──► Ziina AP
 | Lost-webhook payments settled by the reconciler | 42 / 42 (38 paid, 4 declined), median 24 s, max 26 s (threshold 20 s) |
 | Injected duplicates / late statuses | 42 ignored as duplicate, 17 ignored as older |
 
-**Order parser** (`npx tsx scripts/parser-eval.ts`, `data/parser-eval.json`): 30 chat orders with planted answers; a case counts only if every product, quantity and the delivery flag are right. `groq:openai/gpt-oss-20b`: 30 / 30. `groq:qwen/qwen3.8-27b` (used when the first model is rate limited): 30 / 30. Rule-based fallback: 19 / 30.
+**Order parser** (`npx tsx scripts/parser-eval.ts`, `data/parser-eval.json`): 30 chat orders with planted answers; a case counts only if every product, quantity and the delivery flag are right. `groq:openai/gpt-oss-20b`: 30 / 30. `groq:qwen/qwen3.8-27b` (used when the first model is rate limited): 30 / 30. Rule-based fallback: 23 / 30, after its rules were extended with these cases in view.
 
 What these do **not** show: behaviour against Ziina's real API and network (I have no Ziina business account, so everything runs on the mock, on one machine), real chat traffic (I wrote all 30 parser cases, so read them as a smoke test, not a benchmark), or load. The 20 s reconciler threshold is short for the demo; production would wait longer.
 
@@ -70,7 +70,7 @@ Node 22+, Postgres.
 npm install
 createdb paidthread && createdb paidthread_test
 cp .env.example .env            # set GROQ_API_KEY to use the model; without it the rule parser runs
-npm test                        # 19 tests: signatures, address check, state rules, pricing, parser, racing clicks, missed webhooks, refunds
+npm test                        # 50 tests: signatures, address check, state rules, pricing, parser, racing clicks, missed webhooks, refunds
 npm run typecheck
 npm run dev                     # http://localhost:4620
 npx tsx scripts/chaos.ts 200    # needs the dev server and the same ZIINA_WEBHOOK_SECRET

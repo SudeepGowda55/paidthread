@@ -42,12 +42,12 @@ const CASES: [string[], Want][] = [
   [["one of everything except bread, pick up"], { items: { "date-cookies": 1, maamoul: 1, "kunafa-cheesecake": 1, luqaimat: 1, "saffron-milk-cake": 1, karak: 1, "choc-cookies": 1 }, delivery: false, unavailable: true }],
 ];
 
-function score(parsed: { items: { product_id: string; qty: number }[]; delivery: boolean; unavailable: string[] }, want: Want) {
+function score(parsed: { items: { product_id: string; qty: number }[]; delivery: boolean; unavailable: string[]; unclear: string[] }, want: Want) {
   const got = Object.fromEntries(parsed.items.map((i) => [i.product_id, i.qty]));
   const itemsOk = JSON.stringify(Object.entries(got).sort()) === JSON.stringify(Object.entries(want.items).sort());
   const deliveryOk = Object.keys(want.items).length === 0 || parsed.delivery === want.delivery;
   const soldOutOk = !want.unavailable || parsed.unavailable.length > 0;
-  return itemsOk && deliveryOk && soldOutOk;
+  return itemsOk && deliveryOk && soldOutOk && parsed.unclear.length === 0; // asking about the quantity is not a right answer
 }
 
 async function main() {
@@ -79,7 +79,7 @@ console.log(JSON.stringify(out, null, 2));
 if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(out, null, 2) + "\n");
 if (process.env.MERGE) {
   const prev = JSON.parse(readFileSync(process.env.MERGE, "utf8"));
-  writeFileSync(process.env.MERGE, JSON.stringify({ ...prev, ...Object.fromEntries(Object.entries(out).filter(([k]) => k.startsWith("model"))) }, null, 2) + "\n");
+  writeFileSync(process.env.MERGE, JSON.stringify({ ...prev, ...out }, null, 2) + "\n");
 }
 }
 
