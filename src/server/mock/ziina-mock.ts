@@ -76,6 +76,7 @@ export async function ensureAccount(accountId: string) {
 
 export async function setWebhook(accountId: string, body: { url?: string; secret?: string }) {
   if (!body.url || !/^https?:\/\//.test(body.url)) throw new MockHttpError(400, "url must be a valid URL");
+  if (new URL(config().publicUrl).origin !== (URL.canParse(body.url) ? new URL(body.url).origin : "")) throw new MockHttpError(400, `url must be on ${config().publicUrl}`);
   await ensureAccount(accountId);
   await (await db()).query("update ziina_mock.accounts set webhook_url = $2, webhook_secret = $3 where id = $1", [accountId, body.url, body.secret ?? null]);
   return { success: true };
