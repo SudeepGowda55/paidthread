@@ -7,7 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const NODES = [
-  { id: "chat", x: 20, y: 40, w: 170, title: "Customer chat", sub: "free text, any language" },
+  { id: "chat", x: 20, y: 40, w: 170, title: "Customer chat", sub: "free text" },
   { id: "parser", x: 230, y: 40, w: 190, title: "Order parser", sub: "ids + qty, never prices" },
   { id: "orders", x: 460, y: 40, w: 190, title: "Orders service", sub: "Postgres, row lock" },
   { id: "ziina", x: 690, y: 40, w: 190, title: "Ziina API", sub: "POST /payment_intent (fils)" },
@@ -30,17 +30,18 @@ const EDGES: [string, string, string, string?][] = [
   ["M555 330 V254", "", "var(--color-cobalt)"],
 ];
 
-/** Architecture drawn as threads that stitch themselves in as you scroll past. */
+/** Architecture drawn as threads that stitch themselves in once, when the diagram comes into view. */
 export function FlowDiagram() {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = root.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: "top 75%", end: "center 45%", scrub: 0.5 } });
+      const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: "top 85%", once: true } }).timeScale(3);
       gsap.utils.toArray<SVGPathElement>(".fd-edge").forEach((p, i) => {
         const len = p.getTotalLength();
-        gsap.set(p, { strokeDasharray: `${len}`, strokeDashoffset: len });
+        gsap.set(p, { strokeDasharray: `${len}`, strokeDashoffset: len, opacity: 0 }); // hidden until drawn, or its arrowhead shows alone
+        tl.set(p, { opacity: 1 }, i * 0.6);
         tl.to(p, { strokeDashoffset: 0, duration: 1 }, i * 0.6);
       });
       tl.from(".fd-node", { opacity: 0, y: 12, stagger: 0.5, duration: 0.8 }, 0);

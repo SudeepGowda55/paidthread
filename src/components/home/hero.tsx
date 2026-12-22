@@ -84,7 +84,7 @@ export function Hero() {
                 >
                   <span className={l.kind === "paid" ? "italic" : ""}>{l.text}</span>
                   <span className="mb-[0.35em] text-[0.24em]" style={{ color: l.kind === "out" ? "white" : "var(--color-ink)" }}>
-                    <Ticks delivered={stage > i * 2 + 1 || i < LINES.length - 1} read={stage > i * 2 + 1} />
+                    <Ticks delivered={stage > i * 2 + 1 || i < LINES.length - 1} read={l.kind !== "paid" && stage > i * 2 + 1} />
                   </span>
                 </h1>
               )}

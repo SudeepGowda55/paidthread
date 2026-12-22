@@ -22,7 +22,7 @@ interface Proof {
   rulesRight: number;
 }
 
-/** Numbers that are scrubbed by scroll: they count up as the section moves through the viewport. */
+/** Numbers that count up once when the section comes into view, so they never rest at a half-counted value. */
 function ScrubNumbers({ proof }: { proof: Proof }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,7 +40,7 @@ function ScrubNumbers({ proof }: { proof: Proof }) {
       render();
       return;
     }
-    const tween = gsap.to(state, { k: 1, ease: "none", onUpdate: render, scrollTrigger: { trigger: el, start: "top 85%", end: "top 30%", scrub: 0.4 } });
+    const tween = gsap.to(state, { k: 1, duration: 1.2, ease: "power1.out", onUpdate: render, scrollTrigger: { trigger: el, start: "top 85%", once: true } });
     render();
     return () => {
       tween.scrollTrigger?.kill();

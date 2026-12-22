@@ -36,6 +36,7 @@ export function RetryLadder() {
       });
       tl.fromTo(".rl-fix", { opacity: 0, scale: 0.4, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 1 }, RECONCILE_AT - 0.2);
       tl.fromTo(".rl-gold", { attr: { "stroke-dashoffset": 400 } }, { attr: { "stroke-dashoffset": 0 }, duration: 3 }, RECONCILE_AT);
+      tl.to(".rl-needle", { opacity: 0, duration: 0.4 }, RECONCILE_AT); // it would cover the "paid" tick
     }, el);
     return () => ctx.revert();
   }, []);
