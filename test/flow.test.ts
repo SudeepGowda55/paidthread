@@ -9,6 +9,9 @@ import { sweep } from "@/server/reconcile/sweep";
 import { ensureWorkspace } from "@/server/workspace";
 import type { PaymentIntentDto, PaymentIntentStatus } from "@/server/ziina/types";
 
+// The daily limit for model calls is counted in the test database too.
+vi.mock("@/server/lib/rate-limit", () => ({ allow: async () => true }));
+
 /** A fake Ziina behind fetch: counts calls and lets each test decide the intent's status. */
 function fakeZiina() {
   const intents = new Map<string, PaymentIntentDto>();
@@ -96,6 +99,46 @@ describe("chat", () => {
     const answered = (await say("actually make it 4 karak")).order!;
     expect(answered.id).toBe(two.id);
     expect(answered.items.map((i) => [i.product_id, i.qty]).sort()).toEqual([["karak", 4], ["luqaimat", 1]]);
+  });
+
+  it("keeps the rest of the message in doubt when the quantity is answered", async () => {
+    const first = (await say("2 karak")).order!;
+    expect((await say("actually make it 60 karak and deliver to Marina")).order).toBeNull();
+    const revised = (await say("actually make it 6")).order!;
+    expect(revised.id).toBe(first.id);
+    expect(revised.amount_fils).toBe(6 * 1800 + 1500);
+    expect((await say("a few karak, deliver to Marina")).order).toBeNull();
+    expect((await say("5")).order?.amount_fils).toBe(5 * 1800 + 1500);
+    expect((await say("60 karak")).order).toBeNull();
+    expect((await say("2 luqaimat please")).order?.items.map((i) => [i.product_id, i.qty])).toEqual([["luqaimat", 2]]);
+  });
+
+  it("still revises a model-made draft after the model failed for one message", async () => {
+    vi.stubEnv("LLM_PROVIDER", "groq");
+    vi.stubEnv("GROQ_API_KEY", "test");
+    let answer: { product_id: string; qty: number }[] | null;
+    let sent = "";
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      sent = JSON.parse(String(init.body)).messages[1].content;
+      return answer ? Response.json({ choices: [{ message: { content: JSON.stringify({ kind: "order", items: answer }) } }] }) : new Response("busy", { status: 429 });
+    });
+    try {
+      answer = [{ product_id: "maamoul", qty: 3 }];
+      const first = (await say("3 maamoul boxes")).order!;
+      answer = null;
+      expect((await say("actually make it 4")).order).toBeNull();
+      answer = [{ product_id: "maamoul", qty: 4 }];
+      const revised = (await say("please make it 4 maamoul")).order!;
+      expect(revised.id).toBe(first.id);
+      expect(sent.split("\n")).toHaveLength(3);
+      answer = [{ product_id: "maamoul", qty: 60 }];
+      expect((await say("actually make it 60 and add a kunafa")).order).toBeNull();
+      answer = [{ product_id: "maamoul", qty: 6 }];
+      expect((await say("sorry, make it 6 maamoul")).order?.id).toBe(first.id);
+      expect(sent).toContain("add a kunafa");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

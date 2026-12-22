@@ -1,16 +1,21 @@
 import { db, tx } from "../db";
 import { allow } from "../lib/rate-limit";
-import { formatAed } from "../lib/money";
-import { CORRECTION, parseOrder } from "../parser/order-parser";
+import { formatAed, MAX_QTY } from "../lib/money";
+import { CORRECTION, parseOrder, type ParsedOrder } from "../parser/order-parser";
 import { catalogue } from "../workspace";
 import { addMessage, createDraft, HttpError, updateDraft } from "./service";
 
-const MAX_QTY = 50; // same limit as priceOrder
+/** Why the merchant must confirm a quantity before anything is drafted, or null. */
+function doubtIn(parsed: ParsedOrder): string | null {
+  if (parsed.unclear.length) return `Quantity not clear for ${parsed.unclear.join(", ")}`;
+  return parsed.items.some((i) => i.qty > MAX_QTY) ? `More than ${MAX_QTY} of one item` : null;
+}
 
 interface LastRead {
   id: string;
   order_id: string | null;
   open: boolean;
+  asked: boolean;
   parser: string | null;
   messages: string[] | null;
 }
@@ -30,7 +35,7 @@ export async function handleCustomerMessage(workspaceId: string, text: string, c
   const last = (
     await pool.query(
       `select m.id, m.order_id, m.meta->>'parser' as parser, m.meta->'messages' as messages,
-              coalesce(o.status = 'draft' and o.link_state = 'none', false) as open
+              coalesce(o.status = 'draft' and o.link_state = 'none', true) as open, m.meta->>'kind' = 'limit' as asked
          from messages m left join orders o on o.id = m.order_id
         where m.workspace_id = $1 and m.author = 'assistant' and m.meta->>'kind' in ('draft', 'limit')
         order by m.id desc limit 1`,
@@ -49,10 +54,13 @@ export async function handleCustomerMessage(workspaceId: string, text: string, c
   let parsed = await read(messages);
   let source = messages;
   let revising: string | null = null;
-  if (last?.open && last.messages && last.messages.length < 12 && (parsed.items.length === 0 || CORRECTION.test(body))) {
+  const correcting = parsed.items.length === 0 || CORRECTION.test(body);
+  // The rule parser must not re-read (and possibly worsen) a draft the model made.
+  const canRevise = (p: ParsedOrder) => p.parser !== "rules" || last?.parser === "rules" || !last?.order_id;
+  if (last?.open && last.messages && last.messages.length < 12 && (correcting || last.asked)) {
     const together = await read([...last.messages, ...messages]);
-    // The rule parser must not re-read (and possibly worsen) a draft the model made.
-    if (together.items.length && (together.parser !== "rules" || last.parser === "rules")) {
+    // After a question, a message that leaves it unanswered but is clear by itself is a new order.
+    if ((together.items.length || together.unclear.length) && canRevise(together) && (correcting || doubtIn(parsed) || !doubtIn(together))) {
       parsed = together;
       source = [...last.messages, ...messages];
       revising = last.order_id;
@@ -64,13 +72,12 @@ export async function handleCustomerMessage(workspaceId: string, text: string, c
     ...parsed.unknown.map((n) => `"${n}" is not on the menu`),
   ];
 
-  const doubt = parsed.unclear.length
-    ? `Quantity not clear for ${parsed.unclear.join(", ")}`
-    : parsed.items.some((i) => i.qty > MAX_QTY) && `More than ${MAX_QTY} of one item`;
+  const doubt = doubtIn(parsed);
   if (doubt) {
-    // Keep the draft being corrected open, without the message in doubt, so the customer's answer still revises it.
-    const open = revising ? { messages: last?.messages } : {};
-    await tx((c) => addMessage(c, workspaceId, "assistant", `${doubt}: confirm the quantity with the customer first.`, revising ?? undefined, { kind: "limit", parser: parsed.parser, ...open }));
+    // The question keeps the messages behind it, so the answer is read together with them. When the rules could not read
+    // a model-made draft it is only a hint: that draft stays the last one, for when the model is back.
+    const kind = last?.open && !canRevise(parsed) ? "hint" : "limit";
+    await tx((c) => addMessage(c, workspaceId, "assistant", `${doubt}: confirm the quantity with the customer first.`, revising ?? undefined, { kind, parser: parsed.parser, messages: source }));
     return { parsed, order: null };
   }
 

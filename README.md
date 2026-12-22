@@ -70,7 +70,7 @@ Node 22+, Postgres.
 npm install
 createdb paidthread && createdb paidthread_test
 cp .env.example .env            # set GROQ_API_KEY to use the model; without it the rule parser runs
-npm test                        # 56 tests: signatures, address check, state rules, pricing, parser, racing clicks, missed webhooks, refunds
+npm test                        # 83 tests: signatures, address check, state rules, pricing, parser, racing clicks, missed webhooks, refunds
 npm run typecheck
 npm run dev                     # http://localhost:4620
 npx tsx scripts/chaos.ts 200    # needs the dev server and the same ZIINA_WEBHOOK_SECRET
