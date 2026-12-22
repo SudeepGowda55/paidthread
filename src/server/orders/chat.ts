@@ -68,7 +68,9 @@ export async function handleCustomerMessage(workspaceId: string, text: string, c
     ? `Quantity not clear for ${parsed.unclear.join(", ")}`
     : parsed.items.some((i) => i.qty > MAX_QTY) && `More than ${MAX_QTY} of one item`;
   if (doubt) {
-    await tx((c) => addMessage(c, workspaceId, "assistant", `${doubt}: confirm the quantity with the customer first.`, undefined, { kind: "limit", parser: parsed.parser }));
+    // Keep the draft being corrected open, without the message in doubt, so the customer's answer still revises it.
+    const open = revising ? { messages: last?.messages } : {};
+    await tx((c) => addMessage(c, workspaceId, "assistant", `${doubt}: confirm the quantity with the customer first.`, revising ?? undefined, { kind: "limit", parser: parsed.parser, ...open }));
     return { parsed, order: null };
   }
 

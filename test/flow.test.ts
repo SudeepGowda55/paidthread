@@ -93,6 +93,9 @@ describe("chat", () => {
     const two = (await say("2 karak and a luqaimat")).order!;
     expect((await say("actually make it 4")).order).toBeNull();
     expect((await getOrder(await db(), ws, two.id))?.amount_fils).toBe(two.amount_fils);
+    const answered = (await say("actually make it 4 karak")).order!;
+    expect(answered.id).toBe(two.id);
+    expect(answered.items.map((i) => [i.product_id, i.qty]).sort()).toEqual([["karak", 4], ["luqaimat", 1]]);
   });
 });
 

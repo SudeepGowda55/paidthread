@@ -106,11 +106,14 @@ describe("rule-based parser (fallback when no model is available)", () => {
     ["luqaimat 1, karak 3", "luqaimat 1, karak 3"],
     ["2 loaves of bread", "sourdough 2"],
     ["2 karak less sugar, pick up at 6, many thanks", "karak 2"],
+    ["a single karak", "karak 1"],
+    ["2 karak, call 050 123 4567, deliver to Al Warqa 3", "karak 2"],
+    ["deliver to Al Warqa 3, 2 karak", "karak 2"],
     ["3 karak to villa 12, Jumeirah 1 by 5 pm", "karak 3"],
   ])("reads %s", (message, want) => expect(read(message)).toBe(want));
   it.each([
     "one hundred and twenty karak", "a few karak", "karak, a few please", "dozens of karak", "2.5 karak", "one and a half dozen karak", "5-6 karak", "2k karak", "karak 2 luqaimat",
-    "karak and kunafa, 2 each", "karak for the shop 60 bottles", "karak for 60 people", "60 bottles",
+    "karak deliver to Marina 60", "2 karak deliver to Marina and make it 60", "a carton of karak", "karak and kunafa, 2 each", "karak for the shop 60 bottles", "karak for 60 people", "60 bottles",
   ])("asks instead of guessing: %s", (message) => expect(read(message)).toBe("ask"));
   it("applies a lone new quantity only when the order has exactly one item", () => {
     expect(read("3 maamoul boxes", "actually make it 4")).toBe("maamoul 4");
@@ -118,7 +121,9 @@ describe("rule-based parser (fallback when no model is available)", () => {
     expect(read("3 maamoul boxes and a karak", "actually make it 4")).toBe("ask");
     expect(read("actually make it 4")).toBe("ask");
     expect(read("3 maamoul", "make it 2 more")).toBe("ask");
+    expect(read("3 maamoul", "actually add 2 maamoul")).toBe("ask");
     expect(read("3 maamoul", "actually no maamoul")).toBe("ask");
+    expect(read("3 maamoul", "actually deliver to Al Warqa 5")).toBe("maamoul 3");
     expect(read("3 maamoul", "actually deliver the maamoul to villa 12")).toBe("maamoul 3");
   });
 });

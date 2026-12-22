@@ -86,11 +86,11 @@ function finish(out: z.infer<typeof ModelOutput>, catalogue: Product[], parser: 
 export const CORRECTION = /\b(make it|change (it )?to|actually)\b/i;
 
 const NUMBER_WORDS: Record<string, number> = {
-  a: 1, an: 1, one: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
   twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, half: 0.5,
   // Seen as a quantity, but not a number we can use.
-  few: NaN, several: NaN, many: NaN, some: NaN, lot: NaN, lots: NaN, dozens: NaN, hundreds: NaN, thousands: NaN,
+  few: NaN, several: NaN, many: NaN, some: NaN, lot: NaN, lots: NaN, loads: NaN, dozens: NaN, hundreds: NaN, thousands: NaN, carton: NaN, cartons: NaN, crate: NaN, crates: NaN,
 };
 const MULTIPLIERS: Record<string, number> = { couple: 2, pair: 2, dozen: 12, hundred: 100, thousand: 1000 };
 
@@ -117,10 +117,12 @@ const BETWEEN = new RegExp(`^(?:,|${UNIT})$`);
 /** All a message may hold besides the number to count as a correction of the only item: "sorry, make it 4 boxes". */
 const CORRECTION_FILLER = new RegExp(`^(?:,|and|no|wait|sorry|actually|make|it|that|change|to|just|only|instead|${UNIT})$`);
 /** These count only in front of a product: "karak, many thanks" is not a quantity. */
-const ONLY_BEFORE_ITEM = /^(?:(?:a|an|one|single|many|some|lots?)(?: |$))+$/;
+const ONLY_BEFORE_ITEM = /^(?:(?:a|an|one|many|some|lots?)(?: |$))+$/;
 /** A number after one of these is a time or an address. */
 const TIME_OR_PLACE = /^(?:at|by|until|before|after|villa|flat|apt|apartment|building|street|road|warehouse|cluster|floor|office|shop|tower|block|room|gate|phase|jumeirah|barsha|quoz)$/;
-const NOT_QTY = /\b\d{1,2}:\d{2}\b|\b\d+\s*(?:am|pm|o'?clock|ml|aed|dhs?|dirhams?|mins?|minutes|hours?|hrs?|st|nd|rd|th)\b|\b(?:aed|dhs?)\s*\d+\b|\b(?:0|971)\d{8,}\b/g;
+const NOT_QTY = /\b\d{1,2}:\d{2}\b|\b\d+\s*(?:am|pm|o'?clock|ml|aed|dhs?|dirhams?|mins?|minutes|hours?|hrs?|st|nd|rd|th)\b|\b(?:aed|dhs?)\s*\d+\b|\b(?:0|971)\d(?:[ -]?\d){7,}\b/g;
+/** "deliver to Al Warqa 3": the number belongs to the address. */
+const DELIVERY_PLACE = /\b(?:deliver\w*|send|drop)\b(?: (?!and |make |change )[a-z']+)* (?:to|in|at)(?: (?!and |make |change )[a-z']+)+$/;
 /** Changes relative to something else ("2 each", "no karak"), which these rules cannot work out. */
 const RELATIVE = /\b(each|double|twice|triple|instead)\b|\b(no|less|fewer|except|without|remove|cancel) (the |my )?@/;
 
@@ -161,7 +163,7 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
 
     // Give every quantity to the product after it, or else to the one right before it.
     const qtyOf = new Map<number, number>();
-    const loose: { phrase: string[]; place: boolean }[] = [];
+    const loose: { phrase: string[]; start: number; end: number }[] = [];
     for (let start = 0, end = 0; start < words.length; start = Math.max(end, start + 1)) {
       if (!isQty(words[start])) continue;
       end = start + 1;
@@ -176,7 +178,7 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
       if (isItem(next)) at = !touching ? next : words[start - 1] === "x" ? prev : -1; // "karak 2 luqaimat" could mean either
       else if (isItem(prev) && !ONLY_BEFORE_ITEM.test(phrase.join(" "))) at = prev;
       if (at >= 0 && !qtyOf.has(at)) qtyOf.set(at, readQty(phrase));
-      else loose.push({ phrase, place: TIME_OR_PLACE.test(words[start - 1] ?? "") && (words[end] === "," || !BETWEEN.test(words[end] ?? "")) });
+      else loose.push({ phrase, start, end });
     }
 
     const mentioned = new Map<Product, number[]>();
@@ -187,12 +189,12 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
       if (qtyOf.has(i)) qtys.push(qtyOf.get(i)!);
       mentioned.set(p, qtys);
     });
-    const relative = RELATIVE.test(text) || (setTo && /\b(more|extra|another)\b/.test(text));
+    const adding = setTo && /\b(add|more|extra|another)\b/.test(text);
     for (const [p, qtys] of mentioned) {
       // Named without a number: one, or whatever it already was.
       const qty = qtys.length ? qtys.reduce((a, b) => a + b) : (items.get(p.id) ?? 1);
       if (!p.active) unavailable.add(p.name);
-      else if (relative || !Number.isInteger(qty) || qty < 1 || (setTo && qtys.length > 1)) unclear.add(p.name);
+      else if (RELATIVE.test(text) || (adding && items.has(p.id)) || !Number.isInteger(qty) || qty < 1 || (setTo && qtys.length > 1)) unclear.add(p.name);
       else items.set(p.id, setTo || !qtys.length ? qty : (items.get(p.id) ?? 0) + qty);
     }
 
@@ -202,8 +204,11 @@ export function ruleParse(messages: string[], catalogue: Product[]): ParsedOrder
       if (items.size === 1 && Number.isInteger(qty) && qty >= 1) items.set([...items.keys()][0], qty);
       else unclear.add(`"${loose[0].phrase.join(" ")}"`);
     } else {
-      for (const { phrase, place } of loose) {
-        if (!ONLY_BEFORE_ITEM.test(phrase.join(" ")) && !place) unclear.add(`"${phrase.join(" ")}"`);
+      const allCounted = words.every((_, i) => !isItem(i) || qtyOf.has(i));
+      for (const { phrase, start, end } of loose) {
+        const place = TIME_OR_PLACE.test(words[start - 1] ?? "") || (allCounted && DELIVERY_PLACE.test(words.slice(0, start).join(" ")));
+        const unit = words[end] !== "," && BETWEEN.test(words[end] ?? "");
+        if (!ONLY_BEFORE_ITEM.test(phrase.join(" ")) && (!place || unit)) unclear.add(`"${phrase.join(" ")}"`);
       }
     }
     if (/\b(deliver|delivery|send (it )?to|drop (it )?at|address)\b/.test(text)) delivery = true;
